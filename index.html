@@ -1,301 +1,675 @@
 <!doctype html>
 <html lang="en" data-bs-theme="auto">
     <head>
-        <script src="./assets/js/color-modes.js"></script>
-
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="description" content="">
-        <meta name="author" content="Kinda, LAM KIN UN">
-        <meta name="generator" content="Hugo 0.122.0">
-        <title>Home Service Robot</title>
+        <title>Macau Fablab — AI Home Service Robot Research Group</title>
+        <meta name="description" content="Macau Fablab Artificial Intelligence Home Service Robot Research Group at Pui Ching Middle School Macau — RoboCup@Home, Education, R&D, TDPs, and student robotics innovation since 2019.">
+        <meta name="author" content="Kin Un Lam (Kinda), Macau Fablab">
 
-        <link rel="canonical" href="https://getbootstrap.com/docs/5.3/examples/jumbotron/">
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@docsearch/css@3">
+        <link rel="icon" type="image/svg+xml" href="./assets/brand/favicon.svg">
         <link href="./assets/dist/css/bootstrap.min.css" rel="stylesheet">
-        <link href="./style.css?r=2025" rel="stylesheet">
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-SSS0BVTYRK"></script>
-<script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
+        <link href="./style.css?v=2028" rel="stylesheet">
 
-    gtag('config', 'G-SSS0BVTYRK');
-</script>
+        <!-- Google tag (gtag.js) -->
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-SSS0BVTYRK"></script>
+        <script>
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', 'G-SSS0BVTYRK');
+        </script>
     </head>
 
-    <body>
-        <main>
-            <div class="container py-4">
-                <header class="pb-3 border-bottom">
-                    <a href="/" class="d-flex align-items-center text-body-emphasis text-decoration-none">
-                        <span class="fs-4">Macau Fablab -- Artificial Intelligence Home Service Robot Research Group</span>
+    <body data-page="home">
+        <div class="mac-shell">
+            <!-- 完美内联的导航栏，不再依赖 site.js -->
+            <header class="mac-topbar-wrap">
+                <nav class="mac-navbar">
+                    <a class="mac-brand" href="./index.html">
+                        <div class="mac-brand-icon" style="background: linear-gradient(135deg, #e11d48, #be123c); display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 18px;">M</div>
+                        <span class="mac-brand-text">
+                            <span class="mac-brand-title">Macau Fablab</span>
+                            <span class="mac-brand-sub">AI Home Service Robot</span>
+                        </span>
                     </a>
-                </header>
+                    
+                    <div class="mac-nav-collapse" id="macNavCollapse">
+                        <ul class="mac-nav-links">
+                            <li class="mac-nav-item"><a class="mac-nav-link active" href="./index.html">Home</a></li>
+                            <li class="mac-nav-item dropdown">
+                                <a class="mac-nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">Teams</a>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#r2026">2026 FAMBOT</a></li>
+                                    <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2025">2025 FAMBOT</a></li>
+                                    <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2024">2024 Nexus</a></li>
+                                    <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2024">2024 FAMBOT</a></li>
+                                    <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2023">2023 MetaTech</a></li>
+                                    <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2023">2023 FAMBOT</a></li>
+                                    <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2023">2023 Try Forever</a></li>
+                                    <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2022">2022 FAMBOT</a></li>
+                                    <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2022">2022 Try Forever</a></li>
+                                    <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2022">2022 FaithBot</a></li>
+                                    <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2021">2021 Try Forever</a></li>
+                                    <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2021">2021 PC FBot</a></li>
+                                    <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2021">2021 The Essence of The Grey Region</a></li>
+                                    <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2020">2020 The Grey Area</a></li>
+                                    <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2019">2019 The Journey of Deep Thinking</a></li>
+                                </ul>
+                            </li>
+                            <li class="mac-nav-item"><a class="mac-nav-link" href="./pages/Participation_and_Achievements.html">Achievements</a></li>
+                            <li class="mac-nav-item"><a class="mac-nav-link" href="./pages/competition_video.html">Videos</a></li>
+                            <li class="mac-nav-item"><a class="mac-nav-link" href="./pages/research_n_development.html">R&D</a></li>
+                            <li class="mac-nav-item"><a class="mac-nav-link" href="https://drive.google.com/drive/folders/1j5GpHIUKD3MqcJroxStwMxdlLeByaXpS?usp=sharing" target="_blank">TDP & Poster</a></li>
+                            <li class="mac-nav-item"><a class="mac-nav-link" href="./pages/contact.html">Contact</a></li>
+                        </ul>
+                    </div>
 
-                <nav class="navbar navbar-expand-lg" aria-label="navbar_main">
-                    <div class="container">
-                        <div class="collapse navbar-collapse" id="navbar_main">
-                            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                                <li class="nav-item">
-                                    <a class="nav-link active" aria-current="page" href="#">Home</a>
-                                </li>
-                                <li class="nav-item dropdown">
-                                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">Teams</a>
-                                    <ul class="dropdown-menu">
-                                        <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2026">2026 FAMBOT</a></li>
-                                        <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2025">2025 FAMBOT</a></li>
-                                        <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2024">2024 Nexus</a></li>
-                                        <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2024">2024 FAMBOT</a></li>
-                                        <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2023">2023 MetaTech</a></li>
-                                        <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2023">2023 FAMBOT</a></li>
-                                        <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2023">2023 Try Forever</a></li>
-                                        <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2022">2022 FAMBOT</a></li>
-                                        <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2022">2022 Try Forever</a></li>
-                                        <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2022">2022 FaithBot</a></li>
-                                        <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2021">2021 Try Forever</a></li>
-                                        <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2021">2021 PC FBot</a></li>
-                                        <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2021">2021 The Essence of The Grey Region</a></li>
-                                        <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2020">2020 The Grey Area</a></li>
-                                        <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2019">2019 The Journey of Deep Thinking</a></li>
-                                    </ul>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" aria-current="page" href="./pages/Participation_and_Achievements.html">Participation and Achievements</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" aria-current="page" href="./pages/competition_video.html">Competition Videos</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" aria-current="page" href="./pages/research_n_development.html">Research & Development</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" aria-current="page" href="https://drive.google.com/drive/folders/1j5GpHIUKD3MqcJroxStwMxdlLeByaXpS?usp=sharing" target="_blank">TDP & Poster</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" aria-current="page" href="./pages/contact.html">Contact Us</a>
-                                </li>
-                            </ul>
-                        </div>
-
-                        <button type="button" class="theme-toggle" id="themeToggle" aria-label="切换深色模式" title="切换深色模式">
-                            <span class="theme-icon">🌙</span>
+                    <div class="mac-controls">
+                        <button class="mac-icon-btn" id="themeToggle" aria-label="Toggle Dark Mode">
+                            <span id="themeIcon">🌙</span>
+                        </button>
+                        <button class="mac-icon-btn mac-mobile-toggle" id="mobileToggle" aria-label="Menu">
+                            ☰
                         </button>
                     </div>
                 </nav>
+            </header>
 
-                <div class="p-5 mb-4 bg-body-tertiary feature-images">
-                    <div class="container-fluid py-5">
-                        <h1 class="display-5 fw-bold">RoboCup@Home 2025</h1>
-                        <p class="col-md-8 fs-4"></p>
-                    </div>
-                </div>
-
-                <div class="row align-items-md-stretch">
-                    <h2>Artificial Intelligence in Home Service Robots</h2>
-                    <p>Our group was formed in early 2019. We all believe that artificial intelligence and robotics would be major trends in future development. With the research and development of neural networks, AI will be able to perform more complex tasks in the future, becoming increasingly integrated into our daily lives and work.</p>
-                    <p>In technology education, we also need to keep up with the times, giving students the opportunity to engage with new technologies and broaden their horizons. Therefore, our group focuses on AI and robotics, providing a platform for students to explore the relationship between technology and our lives. Through hands-on projects, they can build their own robots and integrate AI to complete various tasks.</p>
-                    <p>Artificial intelligence (AI) is increasingly being integrated into home service robots to enhance their functionality and efficiency. These robots are designed to assist with daily household tasks, improving convenience and quality of life.</p>
-                </div>
-
-                <div class="row">
-                    <h2>RoboCup@Home</h2>
-
-                    <ul>
-                        <li><span style="font-family: Courier New;">[5th Year]</span>RoboCup 2026 -- FAMBOT
-                            <a target="_blank" href="https://drive.google.com/file/d/1V5YhxY0a0vEK3fNpm-cgLdhczP-zyOkr/view?usp=drive_link">[TDP]</a>
-                            <a target="_blank" href="https://drive.google.com/file/d/1M2TC9DLvOfc1AtZsA6EXPYLBLAwheHrB/view?usp=drive_link">[Poster]</a>
-                            <a target="_blank" href="https://drive.google.com/file/d/1-XO4Ycz5_Xd2mosY2NIvfeH6gIwENBoZ/view?usp=drivesdk">[Video]</a>
-                            <a target="_blank" href="https://johaq.github.io/robocup-home-redesign/competition?id=rc2026&from=history">[Result]</a>
-                            <a href="./pages/Participation_and_Achievements.html#g2026">[more]</a>
-                        </li>
-                        <li><span style="font-family: Courier New;">[5th Year]</span>RoboCup Japan Open 2026 -- FAMBOT
-                            <a target="_blank" href="">[Poster]</a>
-                            <a href="./pages/Participation_and_Achievements.html#j2026">[more]</a>
-                        </li>
-
-                        <br>
-
-                        <li><span style="font-family: Courier New;">[4th Year]</span>RoboCup 2025 -- FAMBOT (3rd Place - OPL, Best Human-Robot Interaction Award - First Place)
-                            <a target="_blank" href="https://drive.google.com/file/d/1YbuqJphZI7X4pxV6G_cRXmpVJBDrQWa7/view?usp=drive_link">[TDP]</a>
-                            <a target="_blank" href="https://drive.google.com/file/d/1bjpL3jpgQZ1KBVYDQQwuWH0SLkFjAu2T/view?usp=drive_link">[Poster]</a>
-                            <a target="_blank" href="https://www.youtube.com/watch?v=MFkW2ZWo7f4">[Video]</a>
-                            <a href="./pages/Participation_and_Achievements.html#g2025">[more]</a>
-                        </li>
-                        <li><span style="font-family: Courier New;">[4th Year]</span>RoboCup Japan Open 2025 -- FAMBOT (1st Place - OPL)
-                            <a target="_blank" href="https://drive.google.com/file/d/1qqL-wsug1msfY-yeR4j87OuPRMuj50Xg/view?usp=drive_link">[Poster]</a>
-                            <a href="./pages/Participation_and_Achievements.html#j2025">[more]</a>
-                        </li>
-                    </ul>
-                </div>
-
-                <div class="row">
-                    <h2>RoboCup@Home Education / Playground / Bridge</h2>
-                    <ul>
-                        <li><span style="font-family: Courier New;">[1st Year]</span> RoboCup Japan Open 2026 -- GeoForce
-                            <a target="_blank" href="https://drive.google.com/file/d/11E-v1rlqxhT3nW4c6X5t7DWDsc29jPM3/view?usp=drive_link">[Poster]</a>
-                            <a href="./pages/Participation_and_Achievements.html#j2026">[more]</a>
-                        </li>
-                        <li><span style="font-family: Courier New;">[1st Year]</span> RoboCup Japan Open 2026 -- Power Cube
-                            <a target="_blank" href="">[Poster]</a>
-                            <a href="./pages/Participation_and_Achievements.html#j2026">[more]</a>
-                        </li>
-                        <br >
-                        
-                        <li><span style="font-family: Courier New;">[1st Year]</span> RoboCup Japan Open 2025 -- Kinder_Chocolater (Task 4th Place)
-                            <a target="_blank" href="https://drive.google.com/file/d/1T9A_4a8No_Xbh46uUSDtrRaXrNJY9zsI/view?usp=drive_link">[Poster]</a>
-                            <a href="./pages/Participation_and_Achievements.html#j2025">[more]</a>
-                        </li>
-                        <li><span style="font-family: Courier New;">[1st Year]</span> RoboCup Japan Open 2025 -- Banana_Business (Open Challenge 3rd Place)
-                            <a target="_blank" href="https://drive.google.com/file/d/1S5KOn1dgpn4H1dRvi6wVed40tjIGGDor/view?usp=drive_link">[Poster]</a>
-                            <a href="./pages/Participation_and_Achievements.html#j2025">[more]</a>
-                        </li>
-                        <li><span style="font-family: Courier New;">[1st Year]</span> RoboCup Japan Open 2025 -- Bacon (Open Challenge 3rd Place)
-                            <a target="_blank" href="https://drive.google.com/file/d/1g_XdIuNTMq_ebrcJtlVN7TX2cs7e7nRf/view?usp=drive_link">[Poster]</a>
-                            <a href="./pages/Participation_and_Achievements.html#j2025">[more]</a>
-                        </li>
-                        <li><span style="font-family: Courier New;">[1st Year]</span> RoboCup Japan Open 2025 -- LingGanGu
-                            <a target="_blank" href="https://drive.google.com/file/d/1gi1Nj3UkNwR62XCAsoZkeiFbYwl9bV_l/view?usp=drive_link">[Poster]</a>
-                            <a href="./pages/Participation_and_Achievements.html#j2025">[more]</a>
-                        </li>
-                        <br />
-                        <li><span style="font-family: Courier New;">[2nd Year]</span> RoboCup 2024 -- Nexus (2nd Place - Junior Category)
-                            <a target="_blank" href="https://drive.google.com/file/d/173SFQFrxobOs3nXAgwNkzH-wWxGrBI6l/view">[TDP]</a>
-                            <a target="_blank" href="https://drive.google.com/file/d/151sLLbGuT2-7GZZv3YcQZ9btflM2qCPi/view">[Poster]</a>
-                        </li>
-                        <li><span style="font-family: Courier New;">[1st Year]</span> RoboCup Japan Open 2024 -- Nexus (Tasks 2nd Place, Open challenge 4th Place)</li>
-                        <li><span style="font-family: Courier New;">[2nd Year]</span> RoboCup Japan Open 2024 -- BoNanoTech </li>
-                        <li><span style="font-family: Courier New;">[1st Year]</span> RoboCup 2023 -- MechaTech
-                            <a target="_blank" href="https://drive.google.com/file/d/1j0H2-oPAoY5579MIck7KPTyGCy6FDPsB/view">[TDP]</a>
-                            <a target="_blank" href="https://drive.google.com/file/d/16SMlOOEvM6dhh02rJi8zzlfaMIIUMlZ8/view">[Poster]</a>
-                        </li>
-                        <li><span style="font-family: Courier New;">[1st Year]</span> RoboCup Japan Open 2023 -- MechaTech </li>
-                        <br />
-                        <li><span style="font-family: Courier New;">[3rd Year]</span> RoboCup 2024 -- FAMBOT (1st Place - Junior Category)
-                            <a target="_blank" href="https://drive.google.com/file/d/1I5zFtCnHF4eh5t6pWl_Hf7ql61iyL0cx/view">[TDP]</a>
-                            <a target="_blank" href="https://drive.google.com/file/d/1MX4CW9nLVSPc7lCHeTrlGVzpkSNARGkd/view">[Poster]</a>
-                            <a target="_blank" href="https://cad.onshape.com/documents/981830f06b164c94e0ce09b8/w/cd0071c26e9b66d8b1660df4/e/148843c15fd7770d3d9fe2e9">[Hardware Design]</a>
-                        </li>
-                        <li><span style="font-family: Courier New;">[3rd Year]</span> RoboCup Japan Open 2024 -- FAMBOT (Tasks 1st Place, Open challenge 2nd)</li>
-                        <li><span style="font-family: Courier New;">[2nd Year]</span> RoboCup 2023 -- FAMBOT (3rd Place)
-                            <a target="_blank" href="https://drive.google.com/file/d/1jT02rcYIZC0JwpizJuI5_ZjNBhr0ElsD/view">[TDP]</a>
-                            <a target="_blank" href="https://drive.google.com/file/d/1fkGNyEQAeshJHnaOCvwcQkmV0XxqcTH-/view">[Poster]</a>
-                            <a target="_blank" href="https://www.youtube.com/embed/tK7TF3G7lC0?si=XKUvDnN-3FFglCxo">[Video]</a>
-                            <a target="_blank" href="https://drive.google.com/file/d/1YydUxs-6QMGKnGSfCc35bmf_3vTjJvxo/view">[Live Demo]</a>
-                        </li>
-                        <li><span style="font-family: Courier New;">[2nd Year]</span> RoboCup Japan Open 2023 -- FAMBOT </li>
-                        <li><span style="font-family: Courier New;">[1st Year]</span> RoboCup 2022 Online -- FAMBOT
-                            <a target="_blank" href="https://drive.google.com/file/d/1rWoa96dZZ0St3aHVn_PI2pkePCScZfTY/view">[TDP]</a>
-                            <a target="_blank" href="https://drive.google.com/file/d/18O1Vr95Cs-RDDvpxfPyrrRnzPEtwH2nJ/view">[Poster]</a>
-                            <a target="_blank" href="https://www.youtube.com/embed/4Th0m2qgdV8?si=kRm7feSRjiWlJLWC">[Video]</a>
-                        </li>
-                        <br />
-                        <li><span style="font-family: Courier New;">[3rd Year]</span> RoboCup 2023 -- Try Forever (1st Place)
-                            <a target="_blank" href="https://www.youtube.com/embed/ecqU5MYVKZU?si=QGzxiaFZQbD5f4-J">[Video]</a>
-                        </li>
-                        <li><span style="font-family: Courier New;">[3rd Year]</span> RoboCup Japan Open 2023 -- Try Forever (Tasks 2nd Place, Open challenge 3rd, 若手挑戦者賞) </li>
-                        <li><span style="font-family: Courier New;">[2nd Year]</span> RoboCup 2022 Online -- Try Forever (2nd Place - Junior Category)
-                            <a target="_blank" href="https://drive.google.com/file/d/1HQz20RCLUMnBbnurY1P6cngF2x7jwvek/view">[TDP]</a>
-                            <a target="_blank" href="https://www.youtube.com/embed/NDuAhBsE90Y?si=KsZIDcVVrxGMg5N-">[Video]</a>
-                        </li>
-                        <li><span style="font-family: Courier New;">[1st Year]</span> RoboCup 2021 Online -- Try Forever (2nd Place - Junior Category)
-                            <a target="_blank" href="https://www.youtube.com/embed/pdHYFnmbOMo?si=glrN0-UuJTcGx8xE">[Video]</a>
-                            <a target="_blank" href="https://www.youtube.com/embed/jLns3-kjBHg?si=Xpd4dtWOUiJoWB7V&amp;start=1585">[Live Demo]</a>
-                        </li>
-                        <br />
-                        <li><span style="font-family: Courier New;">[2nd Year]</span> RoboCup 2022 Online -- FaithBot (3rd Place - Junior Category)
-                            <a target="_blank" href="https://www.youtube.com/embed/G1bFoJ1I4us?si=19qBuJBSmr2wRlSj">[Video]</a>
-                        </li>
-                        <li><span style="font-family: Courier New;">[1st Year]</span> RoboCup 2021 Online -- PC FBot
-                            <a target="_blank" href="https://drive.google.com/file/d/1NBw7gTxTSKHmQ16YFyEDIxF9u-xIEil1/view">[TDP]</a>
-                            <a target="_blank" href="https://www.youtube.com/embed/JP4-O1f8g78?si=vTRRLtj6GrHXwPPS">[Video]</a>
-                            <a target="_blank" href="https://www.youtube.com/embed/jLns3-kjBHg?si=tXXWov9Vnfqu9tyZ&amp;start=983">[Live Demo]</a>
-                        </li>
-                        <br />
-                        <li><span style="font-family: Courier New;">[3rd Year]</span> World Robot Summit 2020: Home Robot Challenge Real Size class (1st Place)
-                            <a target="_blank" href="https://www.youtube.com/embed/ECoUEABQg0o?si=sWHkArRwrb6d4xO_&amp;start=11701">[Live Demo 1]</a>
-                            <a target="_blank" href="https://www.youtube.com/embed/9_93HeZQPeg?si=jIlpkRGVE2Rtgu6U&amp;start=10806">[Live Demo 2]</a>
-                        </li>
-                        <li><span style="font-family: Courier New;">[3rd Year]</span> RoboCup 2021 Online -- The Essence of the Grey Region (1st Place - Open Category)
-                            <a target="_blank" href="https://drive.google.com/file/d/17iJ0ajW72R66n8cH17I0LZn84QuBdo7S/view">[TDP]</a>
-                            <a target="_blank" href="https://www.youtube.com/embed/7FUZEpclmqM?si=N2yV81HmIkS52iLZ">[Video]</a>
-                            <a target="_blank" href="https://www.youtube.com/embed/jLns3-kjBHg?si=ihC_nJ5VdSbC-k0L&amp;start=5159">[Live Demo]</a>
-                        </li>
-                        <li><span style="font-family: Courier New;">[2nd Year]</span> RoboCup 2020 Online -- The Grey Area (1st Place - Junior Category)
-                            <a target="_blank" href="https://drive.google.com/file/d/118R5EGnjBLm6xbZVs05Ixl5__E-7CvA3/view">[TDP]</a>
-                            <a target="_blank" href="https://www.youtube.com/embed/h9oSiCpc4Zw?si=bNBL9tPSot1HQhL2">[Video]</a>
-                            <a target="_blank" href="https://www.youtube.com/embed/gtMvxs3KXCI?si=wD-0e6GvG2hRgxr4&amp;start=2370">[Live Demo]</a>
-                            <a target="_blank" href="https://www.youtube.com/embed/vla2lKh6Mms?si=_FOjfR9ZK2mWF4wB">[Share experience]</a>
-                        </li>
-                        <li><span style="font-family: Courier New;">[1st Year]</span> RoboCup 2019 -- The Journey of Deep Thinking (1st Place - Junior Category)
-                            <a target="_blank" href="https://drive.google.com/file/d/1rng1SnHpy56o4rsh_PrmYGmRwtLAdFwZ/view">[TDP]</a>
-                            <a target="_blank" href="https://drive.google.com/file/d/1hFndpT7JVIcwy8UuW8Ae5M6Uvhmd2FI5/view">[Poster]</a>
-                            <a target="_blank" href="https://drive.google.com/file/d/19t8FjRN0TVcfMTVFSS-8CneGPbPKLCuy/view?usp=sharing">[Live Demo]</a>
-                        </li>
-                    </ul>
-                </div>
-
-                <div class="row">
-                    <h2>Innovation Competition</h2>
-                    <ul>
-                        <li>A Person Re-identification based Misidentification-proof Person Following Service Robot <a target="_blank" href="https://drive.google.com/file/d/1Fk4I7FzexMWe01S3mfW2-Oi2HX44tBpF/view">[Report]</a></li>
-                        <br />
-                        <li>2023 S.T. Yau High School Science Award (Asia) -- Honourable Mention <a target="_blank" href="https://drive.google.com/file/d/1s6JlacoW8qVvtTaL9gWi1QDxS6ZJtyGl/view">[Report]</a></li>
-                        <li>2021 S.T. Yau High School Science Award (Asia) -- Sliver <a target="_blank" href="https://drive.google.com/file/d/1KNyGWJVkS37tqIF8vcMbF6MLVL5BATzw/view">[Report]</a></li>
-                        <br />
-                    </ul>
-                </div>
-
-                <div class="row">
-                    <h2>Others</h2>
-                    <ul>
-                        <li>AI Robotics Edu & Tech Exchange Confference：<a target="_blank" href="https://fb.watch/w32EInLMuH/">https://fb.watch/w32EInLMuH/</a></li>
-                        <li>AI Robotics Edu & Tech Exchange Confference：<a target="_blank" href="https://apps.tdm.com.mo/zh-hant/video/program-playlist/480584?tabIndex=0">https://apps.tdm.com.mo/zh-hant/video/program-playlist/480584?tabIndex=0</a></li>
-                        <li>TDM Home Service Robot No.2553：
-                            <!--<a target="_blank" href="https://www.tdm.com.mo/zh-hant/video/program-playlist/260916?tabIndex=0">https://www.tdm.com.mo/zh-hant/video/program-playlist/260916?tabIndex=0</a>-->
-                            <a target="_blank" href="https://drive.google.com/file/d/1UrwGCnb7XUQLm7QtNvWrDFfDacvFRK9W/view?usp=sharing">https://drive.google.com/file/d/1UrwGCnb7XUQLm7QtNvWrDFfDacvFRK9W/view?usp=sharing</a>
-                        </li>
-                    </ul>
-                </div>
-
-                <div class="row align-items-md-stretch" style="height: 300px;">
-                    <div class="col-md-6">
-                        <div class="h-100 p-5 text-bg-dark rounded-3" id="card_1">
-                            <h2>Design and Build our Robot</h2>
-                            <p></p>
-                            <!-- <button class="btn btn-outline-light" type="button">Example button</button> -->
+            <main>
+                <!-- Hero Showcase -->
+                <section class="mac-hero hero-home" aria-label="Featured Milestone">
+                    <div class="mac-hero-content">
+                        <div class="mac-hero-copy">
+                            <span class="mac-hero-eyebrow">Macau Fablab · Pui Ching Middle School</span>
+                            <h1>AI Home Service Robot Research Group</h1>
+                            <p>Building autonomous domestic robots powered by neural networks, computer vision, and human-robot interaction — empowering students from prototype fabrication to international RoboCup@Home arenas since 2019.</p>
+                        </div>
+                        <div class="mac-hero-actions">
+                            <a href="./pages/Participation_and_Achievements.html" class="mac-btn mac-btn-primary">Explore Achievements ›</a>
+                            <a href="./pages/competition_video.html" class="mac-btn mac-btn-glass">▶ Watch Videos</a>
                         </div>
                     </div>
-                    <div class="col-md-6">
-                        <div class="h-100 p-5 bg-body-tertiary border rounded-3" id="card_2">
-                            <h2>Learn AI and Programming</h2>
-                            <p></p>
-                            <!-- <button class="btn btn-outline-secondary" type="button">Example button</button> -->
+                </section>
+
+                <!-- Apple-style highlights carousel -->
+                <section class="apple-carousel" aria-label="Research Group Highlights">
+                    <div class="apple-track" id="appleTrack">
+                        <article class="apple-card" style="--card-img:url('./images/TheJourneyOfDeepThinking2019.jpg'); --card-tint:linear-gradient(180deg,#0b1d4d 0%,rgba(11,29,77,.55) 55%,rgba(11,29,77,.9) 100%);">
+                            <div class="apple-card-brand">🤖 8 Years of Innovation</div>
+                            <div class="apple-card-body">
+                                <div class="apple-card-big">2019–26</div>
+                                <p>From @Home Education Junior to Open Platform League</p>
+                            </div>
+                            <a class="apple-card-btn" href="./pages/Participation_and_Achievements.html">Our journey</a>
+                        </article>
+                        <article class="apple-card" style="--card-img:url('./images/RoboCup2025_FAMBOT_3rd.jpg'); --card-tint:linear-gradient(180deg,#5a3a00 0%,rgba(60,38,0,.5) 55%,rgba(40,24,0,.92) 100%);">
+                            <div class="apple-card-brand">🏆 Podium Finishes</div>
+                            <div class="apple-card-body">
+                                <div class="apple-card-big">10+</div>
+                                <p>Across RoboCup World, Japan Open &amp; World Robot Summit</p>
+                            </div>
+                            <a class="apple-card-btn" href="./pages/Participation_and_Achievements.html">See awards</a>
+                        </article>
+                        <article class="apple-card" style="--card-img:url('./images/rc2026_Home_FAMBOT.JPG'); --card-tint:linear-gradient(180deg,#3a0a18 0%,rgba(58,10,24,.5) 55%,rgba(40,6,16,.92) 100%);">
+                            <div class="apple-card-brand">⚙️ Student Robotics Teams</div>
+                            <div class="apple-card-body">
+                                <div class="apple-card-big">15+</div>
+                                <p>Hands-on 3D CAD, SLAM navigation, Re-ID &amp; multimodal HRI</p>
+                            </div>
+                            <a class="apple-card-btn" href="./pages/research_n_development.html">Explore R&amp;D</a>
+                        </article>
+                        <article class="apple-card" style="--card-img:url('./images/Yauaward2021.jpg'); --card-tint:linear-gradient(180deg,#07323a 0%,rgba(7,50,58,.5) 55%,rgba(4,30,36,.92) 100%);">
+                            <div class="apple-card-brand">📄 Open Lab</div>
+                            <div class="apple-card-body">
+                                <div class="apple-card-big">TDPs &amp; Papers</div>
+                                <p>Published TDPs, posters &amp; S.T. Yau Science Award papers</p>
+                            </div>
+                            <a class="apple-card-btn" href="#directory-heading">Browse</a>
+                        </article>
+                    </div>
+                    <div class="apple-controls">
+                        <div class="apple-dots" id="appleDots" role="tablist" aria-label="Slides"></div>
+                        <button type="button" class="apple-play" id="applePlay" aria-label="Pause autoplay">❚❚</button>
+                    </div>
+                </section>
+
+                <!-- Mission Window + Team Spotlight -->
+                <section class="bento-about" aria-label="About Our Group">
+                    <div class="mac-window bento-about-story">
+                        <div class="mac-titlebar">
+                            <div class="mac-traffic-lights" aria-hidden="true">
+                                <span class="mac-dot red"></span>
+                                <span class="mac-dot yellow"></span>
+                                <span class="mac-dot green"></span>
+                            </div>
+                            <div class="mac-window-title">Mission — AI in Home Service Robots</div>
+                            <div class="mac-window-meta">Est. 2019</div>
+                        </div>
+                        <div style="padding: 1.4rem 1.55rem;">
+                            <h2 style="font-size: 1.32rem; font-weight: 700; margin-bottom: 0.75rem;">Artificial Intelligence in Home Service Robots</h2>
+                            <p>Our group was formed in early 2019. We all believe that artificial intelligence and robotics would be major trends in future development. With the research and development of neural networks, AI will be able to perform more complex tasks in the future, becoming increasingly integrated into our daily lives and work.</p>
+                            <p>In technology education, we also need to keep up with the times, giving students the opportunity to engage with new technologies and broaden their horizons. Therefore, our group focuses on AI and robotics, providing a platform for students to explore the relationship between technology and our lives. Through hands-on projects, they can build their own robots and integrate AI to complete various tasks.</p>
+                            <p>Artificial intelligence (AI) is increasingly being integrated into home service robots to enhance their functionality and efficiency. These robots are designed to assist with daily household tasks, improving convenience and quality of life.</p>
+                            <div class="tech-tags">
+                                <span class="tech-tag">Human-Robot Interaction</span>
+                                <span class="tech-tag">Person Re-Identification</span>
+                                <span class="tech-tag">SLAM &amp; Navigation</span>
+                                <span class="tech-tag">YOLO &amp; RGB-D Vision</span>
+                                <span class="tech-tag">3D CAD &amp; Manipulation</span>
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                <footer class="pt-3 mt-4 text-body-secondary border-top">&copy; 2025</footer>
-            </div>
-        </main>
+                    <div class="bento-spotlight-photo">
+                        <img src="./images/rc2026_Home_FAMBOT.JPG" alt="Team FAMBOT at RoboCup 2026 Incheon" loading="eager">
+                        <div class="bento-spotlight-caption">
+                            <strong>RoboCup 2026 Incheon — Team FAMBOT</strong>
+                            <span>Pui Ching Middle School Macau · @Home Open Platform League</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Competitions & Achievements Directory -->
+                <section class="mac-section" aria-labelledby="directory-heading">
+                    <div class="mac-section-head">
+                        <div>
+                            <div class="mac-section-eyebrow">Track Record &amp; Publications</div>
+                            <h2 id="directory-heading" class="mac-section-title">Competitions, Research &amp; Media</h2>
+                        </div>
+                    </div>
+
+                    <!-- Group 1: RoboCup@Home (OPL) -->
+                    <div class="mac-group-card">
+                        <div class="mac-group-header">
+                            <h3><span>🦾</span> <span>RoboCup@Home (Open Platform League)</span></h3>
+                            <span class="mac-group-count">2025 – 2026</span>
+                        </div>
+                        <ul class="mac-list">
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">5th Year</span>
+                                    <span class="mac-row-title">RoboCup 2026 Incheon — FAMBOT</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1V5YhxY0a0vEK3fNpm-cgLdhczP-zyOkr/view?usp=drive_link">📄 TDP</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1M2TC9DLvOfc1AtZsA6EXPYLBLAwheHrB/view?usp=drive_link">🖼️ Poster</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1-XO4Ycz5_Xd2mosY2NIvfeH6gIwENBoZ/view?usp=drivesdk">▶️ Video</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://johaq.github.io/robocup-home-redesign/competition?id=rc2026&amp;from=history">📊 Result</a>
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#g2026">Photos ›</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">5th Year</span>
+                                    <span class="mac-row-title">RoboCup Japan Open 2026 — FAMBOT</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="">🖼️ Poster</a>
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#j2026">Photos ›</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">4th Year</span>
+                                    <span class="mac-row-title">RoboCup 2025 Salvador — FAMBOT</span>
+                                    <span class="medal-badge medal-bronze">🥉 3rd Place · OPL</span>
+                                    <span class="medal-badge medal-gold">🏆 Best HRI Award · 1st</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1YbuqJphZI7X4pxV6G_cRXmpVJBDrQWa7/view?usp=drive_link">📄 TDP</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1bjpL3jpgQZ1KBVYDQQwuWH0SLkFjAu2T/view?usp=drive_link">🖼️ Poster</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=MFkW2ZWo7f4">▶️ Video</a>
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#g2025">Photos ›</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">4th Year</span>
+                                    <span class="mac-row-title">RoboCup Japan Open 2025 — FAMBOT</span>
+                                    <span class="medal-badge medal-gold">🥇 1st Place · OPL</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1qqL-wsug1msfY-yeR4j87OuPRMuj50Xg/view?usp=drive_link">🖼️ Poster</a>
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#j2025">Photos ›</a>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Group 2: RoboCup@Home Education / Playground / Bridge -->
+                    <div class="mac-group-card">
+                        <div class="mac-group-header">
+                            <h3><span>🎓</span> <span>RoboCup@Home Education / Playground / Bridge</span></h3>
+                            <span class="mac-group-count">2019 – 2026</span>
+                        </div>
+                        <ul class="mac-list">
+                            <!-- RCAP 2026 -->
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">5th Year</span>
+                                    <span class="mac-row-title">RCAP 2026 — FAMBOT</span>
+                                    <span class="medal-badge medal-gold">🥇 Tasks 1st Place</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1hkjwPWlT8hycnGnWMiYTMOJjgH-bZePq/view?usp=drive_link">🖼️ Poster</a>
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#r2026">Photos ›</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">1st Year</span>
+                                    <span class="mac-row-title">RCAP 2026 — Astronergy</span>
+                                    <span class="medal-badge medal-silver">🥈 Tasks 2nd Place</span>
+                                    <span class="medal-badge medal-special">🏅 Best TDP</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1URmUJvcrwnmYVFF7egT7kuP9tSDADiFU/view?usp=sharing">🖼️ Poster</a>
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#r2026">Photos ›</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">1st Year</span>
+                                    <span class="mac-row-title">RCAP 2026 — GeoForce</span>
+                                    <span class="medal-badge medal-bronze">🥉 Tasks 3rd Place</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1jLrct0ZnHxqswzD65Kl_TtLEuqr96vbp/view?usp=drive_link">🖼️ Poster</a>
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#r2026">Photos ›</a>
+                                </div>
+                            </li>
+                            <!-- Japan Open 2026 -->
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">1st Year</span>
+                                    <span class="mac-row-title">RoboCup Japan Open 2026 — GeoForce</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/11E-v1rlqxhT3nW4c6X5t7DWDsc29jPM3/view?usp=drive_link">🖼️ Poster</a>
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#j2026">Photos ›</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">1st Year</span>
+                                    <span class="mac-row-title">RoboCup Japan Open 2026 — Power Cube</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="">🖼️ Poster</a>
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#j2026">Photos ›</a>
+                                </div>
+                            </li>
+                            <!-- Japan Open 2025 -->
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">1st Year</span>
+                                    <span class="mac-row-title">RoboCup Japan Open 2025 — Kinder_Chocolater</span>
+                                    <span class="medal-badge medal-special">🏅 Task 4th Place</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1T9A_4a8No_Xbh46uUSDtrRaXrNJY9zsI/view?usp=drive_link">🖼️ Poster</a>
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#j2025">Photos ›</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">1st Year</span>
+                                    <span class="mac-row-title">RoboCup Japan Open 2025 — Banana_Business</span>
+                                    <span class="medal-badge medal-bronze">🥉 Open Challenge 3rd</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1S5KOn1dgpn4H1dRvi6wVed40tjIGGDor/view?usp=drive_link">🖼️ Poster</a>
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#j2025">Photos ›</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">1st Year</span>
+                                    <span class="mac-row-title">RoboCup Japan Open 2025 — Bacon</span>
+                                    <span class="medal-badge medal-bronze">🥉 Open Challenge 3rd</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1g_XdIuNTMq_ebrcJtlVN7TX2cs7e7nRf/view?usp=drive_link">🖼️ Poster</a>
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#j2025">Photos ›</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">1st Year</span>
+                                    <span class="mac-row-title">RoboCup Japan Open 2025 — LingGanGu</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1gi1Nj3UkNwR62XCAsoZkeiFbYwl9bV_l/view?usp=drive_link">🖼️ Poster</a>
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#j2025">Photos ›</a>
+                                </div>
+                            </li>
+                            <!-- RoboCup 2024 -->
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">2nd Year</span>
+                                    <span class="mac-row-title">RoboCup 2024 — Nexus</span>
+                                    <span class="medal-badge medal-silver">🥈 2nd Place · Junior</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/173SFQFrxobOs3nXAgwNkzH-wWxGrBI6l/view">📄 TDP</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/151sLLbGuT2-7GZZv3YcQZ9btflM2qCPi/view">🖼️ Poster</a>
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#g2024">Photos ›</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">1st Year</span>
+                                    <span class="mac-row-title">RoboCup Japan Open 2024 — Nexus</span>
+                                    <span class="medal-badge medal-silver">🥈 Tasks 2nd · Open 4th</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#j2024">Photos ›</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">2nd Year</span>
+                                    <span class="mac-row-title">RoboCup Japan Open 2024 — BoNanoTech</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#j2024">Photos ›</a>
+                                </div>
+                            </li>
+                            <!-- RoboCup 2023 -->
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">1st Year</span>
+                                    <span class="mac-row-title">RoboCup 2023 — MechaTech</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1j0H2-oPAoY5579MIck7KPTyGCy6FDPsB/view">📄 TDP</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/16SMlOOEvM6dhh02rJi8zzlfaMIIUMlZ8/view">🖼️ Poster</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">1st Year</span>
+                                    <span class="mac-row-title">RoboCup Japan Open 2023 — MechaTech</span>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">3rd Year</span>
+                                    <span class="mac-row-title">RoboCup 2024 — FAMBOT</span>
+                                    <span class="medal-badge medal-gold">🥇 1st Place · Junior</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1I5zFtCnHF4eh5t6pWl_Hf7ql61iyL0cx/view">📄 TDP</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1MX4CW9nLVSPc7lCHeTrlGVzpkSNARGkd/view">🖼️ Poster</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://cad.onshape.com/documents/981830f06b164c94e0ce09b8/w/cd0071c26e9b66d8b1660df4/e/148843c15fd7770d3d9fe2e9">⚙️ 3D CAD</a>
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#g2024">Photos ›</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">3rd Year</span>
+                                    <span class="mac-row-title">RoboCup Japan Open 2024 — FAMBOT</span>
+                                    <span class="medal-badge medal-gold">🥇 Tasks 1st · Open 2nd</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#j2024">Photos ›</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">2nd Year</span>
+                                    <span class="mac-row-title">RoboCup 2023 — FAMBOT</span>
+                                    <span class="medal-badge medal-bronze">🥉 3rd Place</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1jT02rcYIZC0JwpizJuI5_ZjNBhr0ElsD/view">📄 TDP</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1fkGNyEQAeshJHnaOCvwcQkmV0XxqcTH-/view">🖼️ Poster</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/embed/tK7TF3G7lC0?si=XKUvDnN-3FFglCxo">▶️ Video</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1YydUxs-6QMGKnGSfCc35bmf_3vTjJvxo/view">🎬 Live Demo</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">2nd Year</span>
+                                    <span class="mac-row-title">RoboCup Japan Open 2023 — FAMBOT</span>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">1st Year</span>
+                                    <span class="mac-row-title">RoboCup 2022 Online — FAMBOT</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1rWoa96dZZ0St3aHVn_PI2pkePCScZfTY/view">📄 TDP</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/18O1Vr95Cs-RDDvpxfPyrrRnzPEtwH2nJ/view">🖼️ Poster</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/embed/4Th0m2qgdV8?si=kRm7feSRjiWlJLWC">▶️ Video</a>
+                                </div>
+                            </li>
+                            <!-- Try Forever / FaithBot / PC FBot -->
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">3rd Year</span>
+                                    <span class="mac-row-title">RoboCup 2023 — Try Forever</span>
+                                    <span class="medal-badge medal-gold">🥇 1st Place</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/embed/ecqU5MYVKZU?si=QGzxiaFZQbD5f4-J">▶️ Video</a>
+                                    <a class="res-pill res-more" href="./pages/Participation_and_Achievements.html#g2023">Photos ›</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">3rd Year</span>
+                                    <span class="mac-row-title">RoboCup Japan Open 2023 — Try Forever</span>
+                                    <span class="medal-badge medal-silver">🥈 Tasks 2nd · Open 3rd · 若手挑戦者賞</span>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">2nd Year</span>
+                                    <span class="mac-row-title">RoboCup 2022 Online — Try Forever</span>
+                                    <span class="medal-badge medal-silver">🥈 2nd Place · Junior</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1HQz20RCLUMnBbnurY1P6cngF2x7jwvek/view">📄 TDP</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/embed/NDuAhBsE90Y?si=KsZIDcVVrxGMg5N-">▶️ Video</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">1st Year</span>
+                                    <span class="mac-row-title">RoboCup 2021 Online — Try Forever</span>
+                                    <span class="medal-badge medal-silver">🥈 2nd Place · Junior</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/embed/pdHYFnmbOMo?si=glrN0-UuJTcGx8xE">▶️ Video</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/embed/jLns3-kjBHg?si=Xpd4dtWOUiJoWB7V&amp;start=1585">🎬 Live Demo</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">2nd Year</span>
+                                    <span class="mac-row-title">RoboCup 2022 Online — FaithBot</span>
+                                    <span class="medal-badge medal-bronze">🥉 3rd Place · Junior</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/embed/G1bFoJ1I4us?si=19qBuJBSmr2wRlSj">▶️ Video</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">1st Year</span>
+                                    <span class="mac-row-title">RoboCup 2021 Online — PC FBot</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1NBw7gTxTSKHmQ16YFyEDIxF9u-xIEil1/view">📄 TDP</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/embed/JP4-O1f8g78?si=vTRRLtj6GrHXwPPS">▶️ Video</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/embed/jLns3-kjBHg?si=tXXWov9Vnfqu9tyZ&amp;start=983">🎬 Live Demo</a>
+                                </div>
+                            </li>
+                            <!-- 2020 & 2019 -->
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">3rd Year</span>
+                                    <span class="mac-row-title">World Robot Summit 2020 — Home Robot Challenge</span>
+                                    <span class="medal-badge medal-gold">🥇 1st Place</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/embed/ECoUEABQg0o?si=sWHkArRwrb6d4xO_&amp;start=11701">🎬 Live Demo 1</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/embed/9_93HeZQPeg?si=jIlpkRGVE2Rtgu6U&amp;start=10806">🎬 Live Demo 2</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">3rd Year</span>
+                                    <span class="mac-row-title">RoboCup 2021 Online — The Essence of the Grey Region</span>
+                                    <span class="medal-badge medal-gold">🥇 1st Place · Open</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/17iJ0ajW72R66n8cH17I0LZn84QuBdo7S/view">📄 TDP</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/embed/7FUZEpclmqM?si=N2yV81HmIkS52iLZ">▶️ Video</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/embed/jLns3-kjBHg?si=ihC_nJ5VdSbC-k0L&amp;start=5159">🎬 Live Demo</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">2nd Year</span>
+                                    <span class="mac-row-title">RoboCup 2020 Online — The Grey Area</span>
+                                    <span class="medal-badge medal-gold">🥇 1st Place · Junior</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/118R5EGnjBLm6xbZVs05Ixl5__E-7CvA3/view">📄 TDP</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/embed/h9oSiCpc4Zw?si=bNBL9tPSot1HQhL2">▶️ Video</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/embed/gtMvxs3KXCI?si=wD-0e6GvG2hRgxr4&amp;start=2370">🎬 Live Demo</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://www.youtube.com/embed/vla2lKh6Mms?si=_FOjfR9ZK2mWF4wB">💬 Experience</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">1st Year</span>
+                                    <span class="mac-row-title">RoboCup 2019 — The Journey of Deep Thinking</span>
+                                    <span class="medal-badge medal-gold">🥇 1st Place · Junior</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1rng1SnHpy56o4rsh_PrmYGmRwtLAdFwZ/view">📄 TDP</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1hFndpT7JVIcwy8UuW8Ae5M6Uvhmd2FI5/view">🖼️ Poster</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/19t8FjRN0TVcfMTVFSS-8CneGPbPKLCuy/view?usp=sharing">🎬 Live Demo</a>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Group 3: Science Innovation & Media -->
+                    <div class="mac-group-card">
+                        <div class="mac-group-header">
+                            <h3><span>🔬</span> <span>Science Innovation &amp; Media Features</span></h3>
+                            <span class="mac-group-count">Papers &amp; Press</span>
+                        </div>
+                        <ul class="mac-list">
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">Research</span>
+                                    <span class="mac-row-title">A Person Re-Identification Based Misidentification-Proof Person Following Service Robot</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1Fk4I7FzexMWe01S3mfW2-Oi2HX44tBpF/view">📑 Report</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">2023</span>
+                                    <span class="mac-row-title">2023 S.T. Yau High School Science Award (Asia)</span>
+                                    <span class="medal-badge medal-special">🏅 Honourable Mention</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1s6JlacoW8qVvtTaL9gWi1QDxS6ZJtyGl/view">📑 Report</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">2021</span>
+                                    <span class="mac-row-title">2021 S.T. Yau High School Science Award (Asia)</span>
+                                    <span class="medal-badge medal-silver">🥈 Silver Prize</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1KNyGWJVkS37tqIF8vcMbF6MLVL5BATzw/view">📑 Report</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">Media</span>
+                                    <span class="mac-row-title">AI Robotics Education &amp; Tech Exchange Conference</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://fb.watch/w32EInLMuH/">📺 Facebook Watch</a>
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://apps.tdm.com.mo/zh-hant/video/program-playlist/480584?tabIndex=0">📺 TDM Broadcast</a>
+                                </div>
+                            </li>
+                            <li class="mac-list-row">
+                                <div class="mac-row-main">
+                                    <span class="cohort-chip">TDM TV</span>
+                                    <span class="mac-row-title">TDM Feature Documentary Ep. 2553 — Home Service Robot</span>
+                                </div>
+                                <div class="mac-row-links">
+                                    <a class="res-pill" target="_blank" rel="noopener" href="https://drive.google.com/file/d/1UrwGCnb7XUQLm7QtNvWrDFfDacvFRK9W/view?usp=sharing">▶️ Watch Episode</a>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Dual Feature Action Cards -->
+                    <div class="feature-cards-grid">
+                        <a href="./pages/research_n_development.html" class="mac-feature-banner banner-build">
+                            <div class="mac-feature-overlay">
+                                <div>
+                                    <h3>Design &amp; Build Our Robot</h3>
+                                    <p>Explore our RGB-D vision, SLAM navigation, robotic arm &amp; IoT R&amp;D demos</p>
+                                </div>
+                                <span class="mac-feature-arrow" aria-hidden="true">→</span>
+                            </div>
+                        </a>
+                        <a href="./pages/competition_video.html" class="mac-feature-banner banner-ai">
+                            <div class="mac-feature-overlay">
+                                <div>
+                                    <h3>Learn AI &amp; Programming</h3>
+                                    <p>Watch competition runs, live demos &amp; technical presentations</p>
+                                </div>
+                                <span class="mac-feature-arrow" aria-hidden="true">→</span>
+                            </div>
+                        </a>
+                    </div>
+                </section>
+            </main>
+
+            <!-- 完美内联的页脚 -->
+            <footer class="mac-footer">
+                <div>&copy; 2025 Macau Fablab · Pui Ching Middle School. All rights reserved.</div>
+                <div class="mac-footer-links">
+                    <a href="https://www.puiching.edu.mo/" target="_blank">Pui Ching Macau</a>
+                    <a href="https://fablab.puiching.edu.mo/" target="_blank">Fablab Macau</a>
+                    <a href="https://github.com/FablabHome" target="_blank">GitHub</a>
+                </div>
+            </footer>
+        </div>
+
         <script src="./assets/dist/js/bootstrap.bundle.min.js"></script>
         <script>
+            // ==========================================
+            // 内联脚本：主题切换、轮播控制、移动端菜单
+            // ==========================================
+            
+            // 1. 主题切换 (Light / Dark)
             (function () {
                 const root = document.documentElement;
                 const btn = document.getElementById('themeToggle');
-                const icon = btn ? btn.querySelector('.theme-icon') : null;
+                const icon = document.getElementById('themeIcon');
 
                 function applyTheme(theme) {
                     root.setAttribute('data-bs-theme', theme);
                     if (icon) icon.textContent = theme === 'dark' ? '☀️' : '🌙';
-                    if (btn) {
-                        btn.setAttribute('aria-label', theme === 'dark' ? '切换到浅色模式' : '切换到深色模式');
-                        btn.setAttribute('title', theme === 'dark' ? '切换到浅色模式' : '切换到深色模式');
-                    }
                 }
 
-                // 读取已保存主题，或跟随系统
                 const saved = localStorage.getItem('theme');
                 const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
                 applyTheme(saved || (prefersDark ? 'dark' : 'light'));
@@ -307,6 +681,93 @@
                         localStorage.setItem('theme', next);
                     });
                 }
+            })();
+
+            // 2. 移动端菜单折叠
+            (function () {
+                const toggle = document.getElementById('mobileToggle');
+                const collapse = document.getElementById('macNavCollapse');
+                if (toggle && collapse) {
+                    toggle.addEventListener('click', function () {
+                        collapse.classList.toggle('show');
+                    });
+                }
+            })();
+
+            // 3. Apple 轮播控制器
+            (function () {
+                const track = document.getElementById('appleTrack');
+                const dotsContainer = document.getElementById('appleDots');
+                const playBtn = document.getElementById('applePlay');
+                if (!track || !dotsContainer) return;
+
+                const cards = track.querySelectorAll('.apple-card');
+                let currentIndex = 0;
+                let autoplayInterval;
+                let isPlaying = true;
+
+                // 生成分页点
+                cards.forEach((_, i) => {
+                    const dot = document.createElement('button');
+                    dot.className = 'apple-dot' + (i === 0 ? ' active' : '');
+                    dot.setAttribute('aria-label', `Slide ${i + 1}`);
+                    dot.addEventListener('click', () => scrollToCard(i));
+                    dotsContainer.appendChild(dot);
+                });
+
+                const dots = dotsContainer.querySelectorAll('.apple-dot');
+
+                function scrollToCard(index) {
+                    currentIndex = index;
+                    const cardWidth = cards[0].offsetWidth + 16; // 包含 gap
+                    track.scrollTo({ left: index * cardWidth, behavior: 'smooth' });
+                    updateDots();
+                }
+
+                function updateDots() {
+                    dots.forEach((dot, i) => {
+                        dot.classList.toggle('active', i === currentIndex);
+                        dot.style.setProperty('--prog', i === currentIndex ? '100%' : '0%');
+                    });
+                }
+
+                track.addEventListener('scroll', () => {
+                    const scrollLeft = track.scrollLeft;
+                    const cardWidth = cards[0].offsetWidth + 16;
+                    const newIndex = Math.round(scrollLeft / cardWidth);
+                    if (newIndex !== currentIndex) {
+                        currentIndex = newIndex;
+                        updateDots();
+                    }
+                });
+
+                function startAutoplay() {
+                    if (autoplayInterval) clearInterval(autoplayInterval);
+                    autoplayInterval = setInterval(() => {
+                        let next = currentIndex + 1;
+                        if (next >= cards.length) next = 0;
+                        scrollToCard(next);
+                    }, 4000);
+                }
+
+                function stopAutoplay() {
+                    clearInterval(autoplayInterval);
+                }
+
+                if (playBtn) {
+                    playBtn.addEventListener('click', () => {
+                        isPlaying = !isPlaying;
+                        playBtn.textContent = isPlaying ? '❚❚' : '▶';
+                        if (isPlaying) startAutoplay();
+                        else stopAutoplay();
+                    });
+                }
+
+                // 鼠标悬停暂停
+                track.addEventListener('mouseenter', stopAutoplay);
+                track.addEventListener('mouseleave', () => { if (isPlaying) startAutoplay(); });
+
+                startAutoplay();
             })();
         </script>
     </body>

@@ -1,237 +1,298 @@
 <!doctype html>
 <html lang="en" data-bs-theme="auto">
     <head>
-        <script src="../assets/js/color-modes.js"></script>
-
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="description" content="">
-        <meta name="author" content="Kinda, LAM KIN UN">
-        <meta name="generator" content="Hugo 0.122.0">
-        <title>Home Service Robot</title>
+        <title>Research &amp; Development — Macau Fablab AI Robotics</title>
+        <meta name="description" content="Explore Macau Fablab R&D modules: RGB-D computer vision, CNN training, person re-identification, SLAM indoor navigation, quadruped robotics, autonomous drones, and robotic arm manipulation.">
+        <meta name="author" content="Kin Un Lam (Kinda), Macau Fablab">
 
-        <link rel="canonical" href="https://getbootstrap.com/docs/5.3/examples/jumbotron/">
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@docsearch/css@3">
+        <link rel="icon" type="image/svg+xml" href="../assets/brand/favicon.svg">
         <link href="../assets/dist/css/bootstrap.min.css" rel="stylesheet">
-        <link href="../style.css" rel="stylesheet">
+        <link href="../style.css?v=2028" rel="stylesheet">
 
-        <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-        <script>
-$(function() {
-    $('.pop').on('click', function() {
-        $('.imagepreview').attr('src', $(this).find('img').attr('src'));
-        $('#imagemodal').modal('show');
-        return false;
-    });
-});
-        </script>
         <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-SSS0BVTYRK"></script>
-<script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-
-    gtag('config', 'G-SSS0BVTYRK');
-</script>
+        <script async src="https://www.googletagmanager.com/gtag/js?id=G-SSS0BVTYRK"></script>
+        <script>
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', 'G-SSS0BVTYRK');
+        </script>
     </head>
 
-    <body>
-<div class="modal fade modal-xl" id="imagemodal" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
-  <div class="modal-dialog" data-dismiss="modal">
-    <div class="modal-content">
-      <div class="modal-body">
-          <img src="" class="imagepreview" style="width: 100%;" >
-      </div>
-      <div class="modal-footer"></div>
-    </div>
-  </div>
-</div>
-        <main>
-            <div class="container py-4">
-                <header class="pb-3 border-bottom">
-                    <a href="/" class="d-flex align-items-center text-body-emphasis text-decoration-none">
-                        <span class="fs-4">Macau Fablab -- Artificial Intelligence Home Service Robot Research Group</span>
+    <body data-page="rnd">
+        <div class="mac-shell">
+            <!-- 内联导航栏 -->
+            <header class="mac-topbar-wrap">
+                <nav class="mac-navbar">
+                    <a class="mac-brand" href="../index.html">
+                        <div class="mac-brand-icon" style="background: linear-gradient(135deg, #e11d48, #be123c); display: flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 18px;">M</div>
+                        <span class="mac-brand-text">
+                            <span class="mac-brand-title">Macau Fablab</span>
+                            <span class="mac-brand-sub">AI Home Service Robot</span>
+                        </span>
                     </a>
-                </header>
+                    
+                    <div class="mac-nav-collapse" id="macNavCollapse">
+                        <ul class="mac-nav-links">
+                            <li class="mac-nav-item"><a class="mac-nav-link" href="../index.html">Home</a></li>
+                            <li class="mac-nav-item dropdown">
+                                <a class="mac-nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">Teams</a>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" href="./Participation_and_Achievements.html#r2026">2026 FAMBOT</a></li>
+                                    <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2025">2025 FAMBOT</a></li>
+                                    <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2024">2024 Nexus</a></li>
+                                    <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2024">2024 FAMBOT</a></li>
+                                    <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2023">2023 MetaTech</a></li>
+                                    <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2023">2023 FAMBOT</a></li>
+                                    <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2023">2023 Try Forever</a></li>
+                                    <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2022">2022 FAMBOT</a></li>
+                                    <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2022">2022 Try Forever</a></li>
+                                    <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2022">2022 FaithBot</a></li>
+                                    <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2021">2021 Try Forever</a></li>
+                                    <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2021">2021 PC FBot</a></li>
+                                    <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2021">2021 The Essence of The Grey Region</a></li>
+                                    <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2020">2020 The Grey Area</a></li>
+                                    <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2019">2019 The Journey of Deep Thinking</a></li>
+                                </ul>
+                            </li>
+                            <li class="mac-nav-item"><a class="mac-nav-link" href="./Participation_and_Achievements.html">Achievements</a></li>
+                            <li class="mac-nav-item"><a class="mac-nav-link" href="./competition_video.html">Videos</a></li>
+                            <li class="mac-nav-item"><a class="mac-nav-link active" href="./research_n_development.html">R&D</a></li>
+                            <li class="mac-nav-item"><a class="mac-nav-link" href="https://drive.google.com/drive/folders/1j5GpHIUKD3MqcJroxStwMxdlLeByaXpS?usp=sharing" target="_blank">TDP & Poster</a></li>
+                            <li class="mac-nav-item"><a class="mac-nav-link" href="./contact.html">Contact</a></li>
+                        </ul>
+                    </div>
 
-                <nav class="navbar navbar-expand-lg" aria-label="navbar_main">
-                    <div class="container">
-                        <div class="collapse navbar-collapse" id="navbar_main">
-                            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                                <li class="nav-item">
-                                    <a class="nav-link" aria-current="page" href="../index.html">Home</a>
-                                </li>
-                                <li class="nav-item dropdown">
-                                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">Teams</a>
-                                   <ul class="dropdown-menu">
-                                        <li><a class="dropdown-item" href="./pages/Participation_and_Achievements.html#g2026">2026 FAMBOT</a></li>
-                                        <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2025">2025 FAMBOT</a></li>
-                                        <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2024">2024 Nexus</a></li>
-                                        <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2024">2024 FAMBOT</a></li>
-                                        <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2023">2023 MetaTech</a></li>
-                                        <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2023">2023 FAMBOT</a></li>
-                                        <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2023">2023 Try Forever</a></li>
-                                        <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2022">2022 FAMBOT</a></li>
-                                        <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2022">2022 Try Forever</a></li>
-                                        <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2022">2022 FaithBot</a></li>
-                                        <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2021">2021 Try Forever</a></li>
-                                        <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2021">2021 PC FBot</a></li>
-                                        <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2021">2021 The Essence of The Grey Region</a></li>
-                                        <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2020">2020 The Grey Area</a></li>
-                                        <li><a class="dropdown-item" href="./Participation_and_Achievements.html#g2019">2019 The Journey of Deep Thinking</a></li>
-                                    </ul>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" aria-current="page" href="./Participation_and_Achievements.html">Participation and Achievements</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" aria-current="page" href="./competition_video.html">Competition Videos</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link active" aria-current="page" href="./research_n_development.html">Research & Development</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" aria-current="page" href="https://drive.google.com/drive/folders/1j5GpHIUKD3MqcJroxStwMxdlLeByaXpS?usp=sharing" target="_blank">TDP & Poster</a>
-                                </li>
-                                <li class="nav-item">
-                                    <a class="nav-link" aria-current="page" href="./contact.html">Contact Us</a>
-                                </li>
-                            </ul>
-                        </div>
-
-                        <button type="button" class="theme-toggle" id="themeToggle" aria-label="切换深色模式" title="切换深色模式">
-                            <span class="theme-icon">🌙</span>
+                    <div class="mac-controls">
+                        <button class="mac-icon-btn" id="themeToggle" aria-label="Toggle Dark Mode">
+                            <span id="themeIcon">🌙</span>
+                        </button>
+                        <button class="mac-icon-btn mac-mobile-toggle" id="mobileToggle" aria-label="Menu">
+                            ☰
                         </button>
                     </div>
                 </nav>
+            </header>
 
-                <div class="p-5 mb-4 bg-body-tertiary feature-images demo-images">
-                    <div class="container-fluid py-5">
-                        <h1 class="display-5 fw-bold">Sharing Our Journey: Actions and Insights</h1>
-                        <p class="col-md-8 fs-4"></p>
+            <main>
+                <section class="mac-hero subpage-hero hero-rnd" aria-label="Research and Development Banner">
+                    <div class="mac-hero-content">
+                        <div class="mac-hero-copy">
+                            <span class="mac-hero-eyebrow">Sharing Our Journey · Actions &amp; Insights</span>
+                            <h1>Research &amp; Development</h1>
+                            <p>From foundational computer vision and custom CNN datasets to person re-identification, SLAM navigation, quadrupeds, and robotic manipulation.</p>
+                        </div>
                     </div>
+                </section>
+
+                <section class="mac-section">
+                    <div class="mac-section-head">
+                        <div>
+                            <div class="mac-section-eyebrow">Technical Demos</div>
+                            <h2 class="mac-section-title">Vision, Navigation &amp; Manipulation</h2>
+                        </div>
+                    </div>
+
+                    <div class="mac-video-grid cols-3">
+                        <!-- Color detect -->
+                        <article class="mac-video-card">
+                            <div class="mac-video-frame">
+                                <iframe loading="lazy" src="https://drive.google.com/file/d/1QKhWT6lv-c8trYwXKyg9j-O-OWKLTjbF/preview" title="Color Detection OpenCV" allow="autoplay; fullscreen"></iframe>
+                            </div>
+                            <div class="mac-video-body">
+                                <h4>Color Detection</h4>
+                                <p>Real-time segmentation and tracking of target colors using OpenCV.</p>
+                            </div>
+                        </article>
+
+                        <!-- RGB-D camera -->
+                        <article class="mac-video-card">
+                            <div class="mac-video-frame">
+                                <iframe loading="lazy" src="https://drive.google.com/file/d/1fxQAxqnU55LMaLUVoTLLKblrIJzYdJo2/preview" title="RGB-D Camera Sensing" allow="autoplay; fullscreen"></iframe>
+                            </div>
+                            <div class="mac-video-body">
+                                <h4>RGB-D Camera Sensing</h4>
+                                <p>Fusing RGB imagery with depth streams for 3D spatial perception.</p>
+                            </div>
+                        </article>
+
+                        <!-- CNN training -->
+                        <article class="mac-video-card">
+                            <div class="mac-video-frame">
+                                <iframe loading="lazy" src="https://drive.google.com/file/d/17cI_rqYn27IT_FACP-qpxwLKzFZkvbFH/preview" title="Custom CNN Training" allow="autoplay; fullscreen"></iframe>
+                            </div>
+                            <div class="mac-video-body">
+                                <h4>Custom CNN Training</h4>
+                                <p>Collecting custom household datasets to train lightweight CNN classifiers.</p>
+                            </div>
+                        </article>
+
+                        <!-- Face detect & Reid -->
+                        <article class="mac-video-card">
+                            <div class="mac-video-frame">
+                                <iframe loading="lazy" src="https://drive.google.com/file/d/1dEiSDdQWjHgsNCau3aLnyOF_17fG_ssr/preview" title="Face Detection and Re-ID" allow="autoplay; fullscreen"></iframe>
+                            </div>
+                            <div class="mac-video-body">
+                                <h4>Face Detection &amp; Re-ID</h4>
+                                <p>Automated lab equipment lending and return system using facial recognition.</p>
+                            </div>
+                        </article>
+
+                        <!-- Follow me -->
+                        <article class="mac-video-card">
+                            <div class="mac-video-frame">
+                                <iframe loading="lazy" src="https://drive.google.com/file/d/1SiwMAdK1H3VNyQiE34KEi5PEa0SQvnFL/preview" title="Follow Me Person Tracking" allow="autoplay; fullscreen"></iframe>
+                            </div>
+                            <div class="mac-video-body">
+                                <h4>Follow-Me Person Tracking</h4>
+                                <p>Persistent target locking across occlusions using YOLO and OpenVINO Re-ID.</p>
+                            </div>
+                        </article>
+
+                        <!-- CNN in IoT -->
+                        <article class="mac-video-card">
+                            <div class="mac-video-frame">
+                                <iframe loading="lazy" src="https://drive.google.com/file/d/1k3lHy7FaZjTa5IRsjMU1bw9XrQUP4f90/preview" title="CNN in Smart IoT Cabinet" allow="autoplay; fullscreen"></iframe>
+                            </div>
+                            <div class="mac-video-body">
+                                <h4>CNN in Smart IoT</h4>
+                                <p>Voice- and vision-searchable smart parts cabinet helping new students identify components.</p>
+                            </div>
+                        </article>
+
+                        <!-- Pose detect -->
+                        <article class="mac-video-card">
+                            <div class="mac-video-frame">
+                                <iframe loading="lazy" src="https://drive.google.com/file/d/1Dy8FbwhVWbLR_nohwUoKlQtYiidk4eVd/preview" title="Human Pose Estimation" allow="autoplay; fullscreen"></iframe>
+                            </div>
+                            <div class="mac-video-body">
+                                <h4>Human Pose Estimation</h4>
+                                <p>Evaluating posture accuracy via OpenPose skeletal keypoints and joint geometry.</p>
+                            </div>
+                        </article>
+
+                        <!-- Object detect -->
+                        <article class="mac-video-card">
+                            <div class="mac-video-frame">
+                                <iframe loading="lazy" src="https://drive.google.com/file/d/1P5TcDlXS0HC6euWdzcwWsnwX8YT_pKgE/preview" title="Assistive Object Detection" allow="autoplay; fullscreen"></iframe>
+                            </div>
+                            <div class="mac-video-body">
+                                <h4>Assistive Object Detection</h4>
+                                <p>Object detection and audio guidance assisting visually impaired users in locating items.</p>
+                            </div>
+                        </article>
+
+                        <!-- SLAM & Navigation -->
+                        <article class="mac-video-card">
+                            <div class="mac-video-frame">
+                                <iframe loading="lazy" src="https://drive.google.com/file/d/1fMXTNW7hHIN7-MCIAfqkmX0Etzd_L25o/preview" title="SLAM and Auto Parking" allow="autoplay; fullscreen"></iframe>
+                            </div>
+                            <div class="mac-video-body">
+                                <h4>SLAM &amp; Indoor Navigation</h4>
+                                <p>Indoor mapping, path planning, and autonomous parking in structured spaces.</p>
+                            </div>
+                        </article>
+
+                        <!-- Drone Landing -->
+                        <article class="mac-video-card">
+                            <div class="mac-video-frame">
+                                <iframe loading="lazy" src="https://drive.google.com/file/d/1qc57YkhgfDT7_X-t6qVXYfdBuQQuTRoI/preview" title="Autonomous Drone Landing" allow="autoplay; fullscreen"></iframe>
+                            </div>
+                            <div class="mac-video-body">
+                                <h4>Autonomous Drone Landing</h4>
+                                <p>Vision-guided fiducial tracking for precision autonomous UAV landing.</p>
+                            </div>
+                        </article>
+
+                        <!-- A1 SLAM & Navigation -->
+                        <article class="mac-video-card">
+                            <div class="mac-video-frame">
+                                <iframe loading="lazy" src="https://drive.google.com/file/d/1ebInjUcqsjOgSYn5uBalMRuQUPRlSkEz/preview" title="Quadruped A1 SLAM and Navigation" allow="autoplay; fullscreen"></iframe>
+                            </div>
+                            <div class="mac-video-body">
+                                <h4>A1 Quadruped SLAM &amp; Navigation</h4>
+                                <p>LiDAR SLAM and autonomous obstacle avoidance on an A1 quadruped robot.</p>
+                            </div>
+                        </article>
+
+                        <!-- Robot Arm I -->
+                        <article class="mac-video-card">
+                            <div class="mac-video-frame">
+                                <iframe loading="lazy" src="https://drive.google.com/file/d/1TQIhiKGbOAa35sLjPL2xPRDviNN5u_Xz/preview" title="Robotic Arm Manipulation 1" allow="autoplay; fullscreen"></iframe>
+                            </div>
+                            <div class="mac-video-body">
+                                <h4>Robotic Arm Manipulation I</h4>
+                                <p>Inverse kinematics planning and vision-guided household object grasping.</p>
+                            </div>
+                        </article>
+
+                        <!-- Robot Arm II -->
+                        <article class="mac-video-card">
+                            <div class="mac-video-frame">
+                                <iframe loading="lazy" src="https://drive.google.com/file/d/13_zSRwk0STEK6eDLK42MIzwY8Tc7haEg/preview" title="Robotic Arm Manipulation 2" allow="autoplay; fullscreen"></iframe>
+                            </div>
+                            <div class="mac-video-body">
+                                <h4>Robotic Arm Manipulation II</h4>
+                                <p>Coordinated mobile manipulation and object handover for domestic tasks.</p>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+            </main>
+
+            <!-- 内联页脚 -->
+            <footer class="mac-footer">
+                <div>&copy; 2025 Macau Fablab · Pui Ching Middle School. All rights reserved.</div>
+                <div class="mac-footer-links">
+                    <a href="https://www.puiching.edu.mo/" target="_blank">Pui Ching Macau</a>
+                    <a href="https://fablab.puiching.edu.mo/" target="_blank">Fablab Macau</a>
+                    <a href="https://github.com/FablabHome" target="_blank">GitHub</a>
                 </div>
+            </footer>
+        </div>
 
-                <div class="video_page">
-<h2>Research & Development</h2>
-<hr />
-<div class="row">
-    <div class="col-md-4" style="aspect-ratio: 640 / 360;">
-        <iframe src="https://drive.google.com/file/d/1QKhWT6lv-c8trYwXKyg9j-O-OWKLTjbF/preview" width="100%" height="100%" allow="autoplay"></iframe>
-        <h4>Color detect</h4>
-    </div>
-    <div class="col-md-4" style="aspect-ratio: 640 / 360;">
-        <iframe src="https://drive.google.com/file/d/1fxQAxqnU55LMaLUVoTLLKblrIJzYdJo2/preview" width="100%" height="100%" allow="autoplay"></iframe>
-        <h4>RGB-D camera</h4>
-    </div>
-    <div class="col-md-4" style="aspect-ratio: 640 / 360;">
-        <iframe src="https://drive.google.com/file/d/17cI_rqYn27IT_FACP-qpxwLKzFZkvbFH/preview" width="100%" height="100%" allow="autoplay"></iframe>
-        <h4>CNN training</h4>
-    </div>
-</div>
-<div class="row">
-    <div class="col-md-4">Use OpenCV to detect specific colors.</div>
-    <div class="col-md-4">RGB-D camera provide RGB image depth information.</div>
-    <div class="col-md-4">Training a simple CNN with custom dataset.</div>
-</div>
-<hr />
-<div class="row">
-    <div class="col-md-4" style="aspect-ratio: 640 / 360;">
-        <iframe src="https://drive.google.com/file/d/1dEiSDdQWjHgsNCau3aLnyOF_17fG_ssr/preview" width="100%" height="100%" allow="autoplay"></iframe>
-        <h4>Face detect & Reid</h4>
-    </div>
-    <div class="col-md-4" style="aspect-ratio: 640 / 360;">
-        <iframe src="https://drive.google.com/file/d/1SiwMAdK1H3VNyQiE34KEi5PEa0SQvnFL/preview" width="100%" height="100%" allow="autoplay"></iframe>
-        <h4>Follow me</h4>
-    </div>
-    <div class="col-md-4" style="aspect-ratio: 640 / 360;">
-        <iframe src="https://drive.google.com/file/d/1k3lHy7FaZjTa5IRsjMU1bw9XrQUP4f90/preview" width="100%" height="100%" allow="autoplay"></iframe>
-        <h4>CNN in IoT</h4>
-    </div>
-</div>
-<div class="row">
-    <div class="col-md-4">Developed a system that can use facial recognition to lend and return objects.</div>
-    <div class="col-md-4">Always track the same person with Yolo and OpenVINO developer tracking.</div>
-    <div class="col-md-4">A smart parts cabinet that can be searched through image recognition and voice can help new students quickly understand different parts.</div>
-</div>
-<hr />
-<div class="row">
-    <div class="col-md-4" style="aspect-ratio: 640 / 360;">
-        <iframe src="https://drive.google.com/file/d/1Dy8FbwhVWbLR_nohwUoKlQtYiidk4eVd/preview" width="100%" height="100%" allow="autoplay"></iframe>
-        <h4>Pose detect</h4>
-    </div>
-    <div class="col-md-4" style="aspect-ratio: 640 / 360;">
-        <iframe src="https://drive.google.com/file/d/1P5TcDlXS0HC6euWdzcwWsnwX8YT_pKgE/preview" width="100%" height="100%" allow="autoplay"></iframe>
-        <h4>Object detect</h4>
-    </div>
-    <div class="col-md-4" style="aspect-ratio: 640 / 360;">
-        <iframe src="https://drive.google.com/file/d/1fMXTNW7hHIN7-MCIAfqkmX0Etzd_L25o/preview" width="100%" height="100%" allow="autoplay"></iframe>
-        <h4>SLAM & Navigation</h4>
-    </div>
-</div>
-<div class="row">
-    <div class="col-md-4">Use OpenPose and mathematical slope to calculate whether the movement posture is correct.</div>
-    <div class="col-md-4">Use object detection and recognition technology to help blind people find objects more easily.</div>
-    <div class="col-md-4">Automatic parking in parking lots using indoor navigation.</div>
-</div>
-<hr />
-<div class="row">
-    <div class="col-md-6" style="aspect-ratio: 640 / 360;">
-        <iframe src="https://drive.google.com/file/d/1qc57YkhgfDT7_X-t6qVXYfdBuQQuTRoI/preview" width="100%" height="100%" allow="autoplay"></iframe>
-        <h4>Drone Landing</h4>
-    </div>
-    <div class="col-md-6" style="aspect-ratio: 640 / 360;">
-        <iframe src="https://drive.google.com/file/d/1ebInjUcqsjOgSYn5uBalMRuQUPRlSkEz/preview" width="100%" height="100%" allow="autoplay"></iframe>
-        <h4>A1 SLAM & Navigation</h4>
-    </div>
-
-</div>
-<hr />
-<div class="row">
-    <div class="col-md-6" style="aspect-ratio: 640 / 360;">
-        <iframe src="https://drive.google.com/file/d/1TQIhiKGbOAa35sLjPL2xPRDviNN5u_Xz/preview" width="100%" height="100%" allow="autoplay"></iframe>
-        <h4>Robot Arm</h4>
-    </div>
-    <div class="col-md-6" style="aspect-ratio: 640 / 360;">
-        <iframe src="https://drive.google.com/file/d/13_zSRwk0STEK6eDLK42MIzwY8Tc7haEg/preview" width="100%" height="100%" allow="autoplay"></iframe>
-        <h4>Robot Arm</h4>
-    </div>
-</div>
-
-                </div>
-                <footer class="pt-3 mt-4 text-body-secondary border-top">&copy; 2025</footer>
-            </div>
-        </main>
         <script src="../assets/dist/js/bootstrap.bundle.min.js"></script>
         <script>
-        (function () {
-            const root = document.documentElement;
-            const btn = document.getElementById('themeToggle');
-            const icon = btn ? btn.querySelector('.theme-icon') : null;
+            // ==========================================
+            // 内联脚本：主题切换、移动端菜单折叠
+            // ==========================================
+            
+            // 1. 主题切换 (Light / Dark)
+            (function () {
+                const root = document.documentElement;
+                const btn = document.getElementById('themeToggle');
+                const icon = document.getElementById('themeIcon');
 
-            function applyTheme(theme) {
-                root.setAttribute('data-bs-theme', theme);
-                if (icon) icon.textContent = theme === 'dark' ? '☀️' : '🌙';
-                if (btn) {
-                    btn.setAttribute('aria-label', theme === 'dark' ? '切换到浅色模式' : '切换到深色模式');
-                    btn.setAttribute('title', theme === 'dark' ? '切换到浅色模式' : '切换到深色模式');
+                function applyTheme(theme) {
+                    root.setAttribute('data-bs-theme', theme);
+                    if (icon) icon.textContent = theme === 'dark' ? '☀️' : '🌙';
                 }
-            }
 
-            // 读取已保存主题，或跟随系统
-            const saved = localStorage.getItem('theme');
-            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            applyTheme(saved || (prefersDark ? 'dark' : 'light'));
+                const saved = localStorage.getItem('theme');
+                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                applyTheme(saved || (prefersDark ? 'dark' : 'light'));
 
-            if (btn) {
-                btn.addEventListener('click', function () {
-                    const next = root.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
-                    applyTheme(next);
-                    localStorage.setItem('theme', next);
-                });
-            }
-        })();
+                if (btn) {
+                    btn.addEventListener('click', function () {
+                        const next = root.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+                        applyTheme(next);
+                        localStorage.setItem('theme', next);
+                    });
+                }
+            })();
+
+            // 2. 移动端菜单折叠
+            (function () {
+                const toggle = document.getElementById('mobileToggle');
+                const collapse = document.getElementById('macNavCollapse');
+                if (toggle && collapse) {
+                    toggle.addEventListener('click', function () {
+                        collapse.classList.toggle('show');
+                    });
+                }
+            })();
         </script>
     </body>
 </html>
