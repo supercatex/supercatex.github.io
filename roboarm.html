@@ -93,7 +93,7 @@
       <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
 
       <!-- 左上角標題與坐標系圖例 -->
-      <div class="absolute top-3 left-3 sm:top-4 sm:left-4 pointer-events-none flex flex-col gap-2 max-w-md z-10">
+      <div class="absolute top-3 left-3 sm:top-4 sm:left-4 pointer-events-none flex flex-col gap-2 max-w-lg z-10">
         <div class="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl px-4 py-2.5 shadow-xl pointer-events-auto">
           <div class="flex items-center gap-2.5">
             <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -105,7 +105,8 @@
             ROS REP-103 Z-Up 坐標系：
             <span class="text-rose-400 font-mono font-semibold">+X 前方</span> ·
             <span class="text-emerald-400 font-mono font-semibold">+Y 左側</span> ·
-            <span class="text-sky-400 font-mono font-semibold">+Z 垂直向上</span>
+            <span class="text-sky-400 font-mono font-semibold">+Z 垂直向上</span> ·
+            <span id="j1-cant-badge" class="text-amber-300 font-mono font-semibold">J1 偏角: ±10° (J2 垂直歸零)</span>
           </p>
         </div>
       </div>
@@ -283,28 +284,33 @@
       <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
         <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2 mb-3">
           <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
-          連桿幾何尺寸與肩距設定 (公尺 m)
+          連桿幾何尺寸與肩部安裝偏角設定
         </h2>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
           <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2">
-            <label for="input-W" class="block text-[10px] text-slate-400 mb-1 whitespace-nowrap">W 雙肩中心距</label>
+            <label for="input-W" class="block text-[10px] text-slate-400 mb-1 whitespace-nowrap">W 雙肩中心距 (m)</label>
             <input id="input-W" type="number" step="0.01" min="0.10" max="0.60" value="0.18"
               class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
           </div>
           <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2">
-            <label for="input-L1" class="block text-[10px] text-slate-400 mb-1 whitespace-nowrap">L₁ 大臂長</label>
+            <label for="input-L1" class="block text-[10px] text-slate-400 mb-1 whitespace-nowrap">L₁ 大臂長 (m)</label>
             <input id="input-L1" type="number" step="0.01" min="0.08" max="0.80" value="0.20"
               class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
           </div>
           <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2">
-            <label for="input-L2" class="block text-[10px] text-slate-400 mb-1 whitespace-nowrap">L₂ 前臂總長</label>
+            <label for="input-L2" class="block text-[10px] text-slate-400 mb-1 whitespace-nowrap">L₂ 前臂總長 (m)</label>
             <input id="input-L2" type="number" step="0.01" min="0.10" max="0.80" value="0.20"
               class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
           </div>
           <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2">
-            <label for="input-L3" class="block text-[10px] text-slate-400 mb-1 whitespace-nowrap">L₃ 腕至TCP</label>
+            <label for="input-L3" class="block text-[10px] text-slate-400 mb-1 whitespace-nowrap">L₃ 腕至TCP (m)</label>
             <input id="input-L3" type="number" step="0.01" min="0.04" max="0.50" value="0.16"
               class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
+          </div>
+          <div class="bg-slate-950/75 border border-amber-400/30 rounded-xl p-2 col-span-2 sm:col-span-1">
+            <label for="input-J1-cant" class="block text-[10px] text-amber-300 mb-1 whitespace-nowrap">J1 偏角 (°)</label>
+            <input id="input-J1-cant" type="number" step="1" min="-45" max="45" value="10"
+              class="w-full bg-slate-900 border border-amber-400/40 rounded-lg px-2 py-1 text-xs font-mono text-amber-200 focus:outline-none focus:border-amber-400" />
           </div>
         </div>
       </section>
@@ -442,8 +448,8 @@
     let telemetryFrame = 'torso';
     let matrixArm = 'left';
 
-    // 連桿幾何尺寸與雙肩寬度 (公尺 m)
-    let linkLengths = { W: 0.18, L1: 0.20, L2: 0.20, L3: 0.16 };
+    // 連桿幾何尺寸、雙肩寬度 (公尺 m) 與 J1 安裝偏角 (度 deg)
+    let linkLengths = { W: 0.18, L1: 0.20, L2: 0.20, L3: 0.16, J1_cant_deg: 10 };
 
     // 左右臂獨立平滑插值動畫狀態
     let animLeft = {
@@ -650,7 +656,7 @@
         opacity: 0.42,
       });
 
-      // 左右肩基座連接法蘭 (隨肩寬 W 動態調整，配合纖細臂身縮小直徑)
+      // 左右肩基座連接法蘭 (隨肩寬 W 動態調整)
       const leftFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.030, 1, 24), torsoMat);
       const rightFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.030, 1, 24), torsoMat);
       torsoGroup.add(leftFlange, rightFlange);
@@ -705,7 +711,7 @@
       screenPanel.position.set(0.071, 0, 0.19);
       torsoGroup.add(screenPanel);
 
-      // 螢幕上的白色「PC」標誌（正面視角左側為 P (-Y)、右側為 C (+Y)，筆畫無重疊）
+      // 螢幕上的白色「PC」標誌
       const logoMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.92 });
 
       // 字母「P」(-Y 左側)
@@ -809,7 +815,7 @@
       });
       forearmTranslucentMaterials.push(forearmUpperWhiteMat, forearmMainWhiteMat);
 
-      // 肩部基座群組 {L0} / {R0}，位於 [0, sideSign * W/2, 0]
+      // 肩部基座群組 {L0} / {R0}，位於 [0, sideSign * W/2, 0]，具 J1 軸線安裝偏角
       const shoulderBaseGroup = new THREE.Group();
       robotRoot.add(shoulderBaseGroup);
 
@@ -817,7 +823,7 @@
       shoulderBaseGroup.add(baseGizmo);
       gizmoGroups.push(baseGizmo);
 
-      // 1. 肩部 3-DoF：J1 (Y) -> J2 (X) -> J3 (Z)（纖細比例）
+      // 1. 肩部 3-DoF：J1 (Y, 帶安裝偏角) -> J2 零位補償 -> J2 (X, 垂直為零點) -> J3 (Z)
       const j1Group = new THREE.Group();
       shoulderBaseGroup.add(j1Group);
 
@@ -827,8 +833,19 @@
       );
       j1Group.add(j1Housing);
 
+      const j1AxisRing = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0322, 0.0322, 0.005, 24),
+        blackActuatorMat
+      );
+      j1AxisRing.position.y = -sideSign * 0.018;
+      j1Group.add(j1AxisRing);
+
+      // J2 零位補償群組：抵消 J1 安裝偏角，使 q1=0, q2=0 時雙臂 J2 垂直向下為零點
+      const j2OffsetGroup = new THREE.Group();
+      j1Group.add(j2OffsetGroup);
+
       const j2Group = new THREE.Group();
-      j1Group.add(j2Group);
+      j2OffsetGroup.add(j2Group);
 
       const shoulderBall = new THREE.Mesh(
         new THREE.SphereGeometry(0.035, 24, 24),
@@ -860,7 +877,7 @@
       const j3Group = new THREE.Group();
       j2Group.add(j3Group);
 
-      // 大臂分段結構 (隨 L1 動態更新，改為更修長纖細的圓柱外徑)
+      // 大臂分段結構 (隨 L1 動態更新)
       const upperArmTopMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.029, 0.0285, 1, 24), whiteShellMat);
       upperArmTopMesh.rotation.x = Math.PI / 2;
       upperArmTopMesh.castShadow = true;
@@ -979,7 +996,6 @@
       j6Group.add(wristGizmo);
       gizmoGroups.push(wristGizmo);
 
-      // 腕部基座（配合纖細前臂縮窄寬度）
       const wristFrontHalf = new THREE.Mesh(
         new THREE.BoxGeometry(0.017, 0.038, 0.025),
         deepBlueWristMat
@@ -1018,7 +1034,7 @@
       j7SilverPin.rotation.z = Math.PI / 2;
       j7Group.add(j7SilverPin);
 
-      // 夾爪組件（配合纖細腕部等比收窄）
+      // 夾爪組件
       const gripperAssembly = new THREE.Group();
 
       const blackCollar = new THREE.Mesh(
@@ -1070,7 +1086,6 @@
 
       // ========================================================================
       // 5. CAD 雙平行推拉四連桿結構 (Twin-Rod Push-Pull Parallelogram Linkage)
-      //    配合纖細前臂調整側向偏置與連桿尺寸
       // ========================================================================
       const fourBarGroup = new THREE.Group();
       j5Group.add(fourBarGroup);
@@ -1079,9 +1094,9 @@
       const yBezel = yBase + sideSign * 0.0035;
       const yHorn = yBase + sideSign * 0.0030;
       const yRod = yBase + sideSign * 0.0068;
-      const dualRodHalfSpacing = 0.0068; // 前後兩根平行啞鈴桿的 X 軸半間距
+      const dualRodHalfSpacing = 0.0068;
 
-      // (a) 外圍黃色 U 型雙軌護框 (U-shaped Lateral Housing Bezel)
+      // (a) 外圍黃色 U 型雙軌護框
       const uBezelTop = new THREE.Mesh(
         new THREE.BoxGeometry(0.033, 0.0048, 0.011),
         amberHousingMat
@@ -1142,7 +1157,6 @@
       function createDogBoneRod() {
         const rodRoot = new THREE.Group();
 
-        // 中段槍灰色加強筋桿身
         const shaft = new THREE.Mesh(
           new THREE.BoxGeometry(0.0054, 1, 0.0040),
           gunmetalRodMat
@@ -1150,7 +1164,6 @@
         shaft.castShadow = true;
         rodRoot.add(shaft);
 
-        // 兩端圓環眼孔、銀色軸承套與深色中心銷軸
         const createEyelet = () => {
           const eyeGroup = new THREE.Group();
           const outerRing = new THREE.Mesh(
@@ -1177,7 +1190,6 @@
         return { root: rodRoot, shaft, topEye, bottomEye };
       }
 
-      // 前側與後側兩根平行推拉連桿
       const frontDogBone = createDogBoneRod();
       const rearDogBone = createDogBoneRod();
 
@@ -1201,14 +1213,12 @@
         rodObj.bottomEye.position.set(0, dist / 2, 0);
       }
 
-      // 即時更新雙平行推拉四連桿運動學
       const updateFourBar = (q6Val) => {
         const L2 = linkLengths.L2;
-        const zOA = -0.10 * L2; // 上端舵盤中心 Z
-        const zOB = -0.60 * L2; // 下端手腕搖臂中心 Z
+        const zOA = -0.10 * L2;
+        const zOB = -0.60 * L2;
         const spanZ = Math.abs(zOB - zOA);
 
-        // 更新 U 型護框尺寸與位置
         uBezelTop.position.set(0, yBezel, zOA + 0.019);
         uBezelFront.scale.set(1, 1, spanZ + 0.019);
         uBezelFront.position.set(0.0138, yBezel, (zOA + zOB) / 2 + 0.009);
@@ -1216,7 +1226,6 @@
         uBezelRear.position.set(-0.0138, yBezel, (zOA + zOB) / 2 + 0.009);
         uBezelBottomArc.position.set(0, yBezel, zOB);
 
-        // 更新上端凹槽圓環與 6 顆周圍螺釘
         upperSocketRim.position.set(0, yBase + sideSign * 0.0022, zOA);
         perimeterBolts.forEach(({ mesh, ang }) => {
           mesh.position.set(
@@ -1226,13 +1235,9 @@
           );
         });
 
-        // 更新上端舵盤位置與旋轉角
         servoHorn.position.set(0, yHorn, zOA);
         servoHorn.rotation.y = q6Val;
 
-        // 雙平行推拉連桿計算：
-        // 舵盤與腕部搖臂在 X = ±dualRodHalfSpacing 處各有一個對稱銷軸，
-        // 當繞 Y 軸旋轉 q6Val 時，前側銷軸與後側銷軸產生等幅反向的推拉位移 (dx, dz)：
         const dx = dualRodHalfSpacing * Math.cos(q6Val);
         const dz = -dualRodHalfSpacing * Math.sin(q6Val);
 
@@ -1246,12 +1251,19 @@
         alignDogBoneBetween(rearDogBone, pTopRear, pBotRear);
       };
 
-      // 註冊連桿幾何尺寸 (W, L1, L2, L3) 動態更新回呼
+      // 註冊連桿幾何尺寸 (W, L1, L2, L3, J1_cant_deg) 動態更新回呼
       rebuildGeometryCallbacks.push(() => {
-        const { W, L1, L2, L3 } = linkLengths;
+        const { W, L1, L2, L3, J1_cant_deg } = linkLengths;
 
-        // 肩基座位置: [0, sideSign * W/2, 0]
+        // 肩基座位置與 J1 軸線安裝偏角 (左臂 +J1_cant_deg, 右臂 -J1_cant_deg)
+        const cantRad = sideSign * ((J1_cant_deg * Math.PI) / 180);
         shoulderBaseGroup.position.set(0, sideSign * (W / 2), 0);
+        shoulderBaseGroup.rotation.x = cantRad;
+        // J2 零位補償偏角 (-cantRad)，確保雙臂 J2 垂直向下時為零點
+        j2OffsetGroup.rotation.x = -cantRad;
+
+        const badge = document.getElementById('j1-cant-badge');
+        if (badge) badge.textContent = `J1 偏角: ±${J1_cant_deg}° (J2 垂直歸零)`;
 
         // 大臂分段
         const h1 = 0.45 * L1;
@@ -1305,6 +1317,7 @@
         sideSign,
         shoulderBaseGroup,
         j1Group,
+        j2OffsetGroup,
         j2Group,
         j3Group,
         j4Group,
@@ -1389,8 +1402,9 @@
 
     function computeExactArmFK(qVec, lengths, side, frameMode) {
       const [q1, q2, q3, q4, q5, q6, q7] = qVec;
-      const { W, L1, L2, L3 } = lengths;
+      const { W, L1, L2, L3, J1_cant_deg } = lengths;
       const sideSign = side === 'left' ? 1 : -1;
+      const j1CantRad = ((J1_cant_deg || 0) * Math.PI) / 180;
 
       const rotX = (t) => {
         const c = Math.cos(t), s = Math.sin(t);
@@ -1411,7 +1425,10 @@
         ? transY(sideSign * (W / 2))
         : [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
 
+      // J1 軸線帶安裝偏角 (±J1_cant_deg)，J2 具對稱零位補償偏角使 q1=0, q2=0 時雙臂垂直向下
+      T = mat4Mul(T, rotX(sideSign * j1CantRad));
       T = mat4Mul(T, rotY(q1));
+      T = mat4Mul(T, rotX(-sideSign * j1CantRad));
       T = mat4Mul(T, rotX(q2));
       T = mat4Mul(T, rotZ(q3));
       T = mat4Mul(T, transZ(-L1));
@@ -1711,21 +1728,18 @@
       if (presetKey === 'zero') {
         resetBothArms();
       } else if (presetKey === 'wave_hold') {
-        // 左臂高舉揮手 (J1=-150°, J2=+25°, J4=-70°) | 右臂胸前托舉 (J1=-40°, J4=-95°)
         animateArmsTo(
           [deg(-150), deg(25), deg(10), deg(-70), deg(0), deg(20), deg(-15)],
           [deg(-40), deg(-15), deg(0), deg(-95), deg(0), deg(15), deg(0)],
           700
         );
       } else if (presetKey === 'side_spread') {
-        // 雙臂側平舉展開 (左 J2=+90°, 右 J2=-90°)
         animateArmsTo(
           [deg(0), deg(90), deg(0), deg(-15), deg(0), deg(0), deg(0)],
           [deg(0), deg(-90), deg(0), deg(-15), deg(0), deg(0), deg(0)],
           700
         );
       } else if (presetKey === 'overhead_reach') {
-        // 左臂過頂伸展 (J1=-175°, J2=10°) | 右臂前伸抓取 (J1=-85°, J4=-20°, J6=30°)
         animateArmsTo(
           [deg(-175), deg(10), deg(0), deg(-10), deg(0), deg(0), deg(0)],
           [deg(-85), deg(-10), deg(-15), deg(-20), deg(30), deg(30), deg(0)],
@@ -1841,6 +1855,18 @@
         });
       });
 
+      const j1CantInput = document.getElementById('input-J1-cant');
+      if (j1CantInput) {
+        j1CantInput.addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (!isNaN(val) && val >= -45 && val <= 45) {
+            linkLengths.J1_cant_deg = val;
+            rebuildGeometryCallbacks.forEach((fn) => fn());
+            updateArmAndTelemetry();
+          }
+        });
+      }
+
       document.getElementById('toggle-forearm-xray').addEventListener('change', (e) => {
         const isXray = e.target.checked;
         forearmTranslucentMaterials.forEach((mat) => {
@@ -1912,7 +1938,6 @@
         const tSec = (now - asyncDemoStartTime) / 1000;
         const deg = (d) => (d * Math.PI) / 180;
 
-        // 左臂：高位揮手 + 手腕 J6 雙平行推拉四連桿快速擺動 (-38° ~ +38°)
         qLeft[0] = clampJointAngle('left', 0, deg(-140 + 18 * Math.sin(tSec * 1.4)));
         qLeft[1] = clampJointAngle('left', 1, deg(35 + 15 * Math.cos(tSec * 1.4)));
         qLeft[2] = clampJointAngle('left', 2, deg(15 * Math.sin(tSec * 1.1)));
@@ -1921,7 +1946,6 @@
         qLeft[5] = clampJointAngle('left', 5, deg(38 * Math.sin(tSec * 3.2)));
         qLeft[6] = clampJointAngle('left', 6, deg(25 * Math.cos(tSec * 2.4)));
 
-        // 右臂：胸前屈伸 + 前臂 J5 週期旋轉
         qRight[0] = clampJointAngle('right', 0, deg(-45 + 30 * Math.cos(tSec * 1.2)));
         qRight[1] = clampJointAngle('right', 1, deg(-15 - 10 * Math.sin(tSec * 1.2)));
         qRight[2] = clampJointAngle('right', 2, deg(-20 * Math.cos(tSec * 0.9)));
