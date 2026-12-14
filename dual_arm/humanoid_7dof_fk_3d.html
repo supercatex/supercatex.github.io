@@ -82,18 +82,26 @@
     input[type='range']::-webkit-slider-thumb:hover {
       transform: scale(1.16);
     }
+
+    /* 選單自動隱藏平滑過渡動畫 */
+    #control-menu-drawer {
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+    .hud-auto-fade {
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 font-sans antialiased overflow-x-hidden selection:bg-sky-500/30 selection:text-sky-200">
   <!-- 主版面：左側 3D 畫布 + 右側雙臂獨立控制與運動學面板 -->
-  <div class="flex flex-col lg:flex-row min-h-screen lg:h-screen lg:overflow-hidden">
-    
+  <div class="flex flex-col lg:flex-row min-h-screen lg:h-screen lg:overflow-hidden relative">
+
     <!-- 左側：3D 視口區域 -->
-    <div class="relative w-full lg:w-[58%] xl:w-[62%] h-[56vh] sm:h-[62vh] lg:h-full bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-800 flex-shrink-0">
+    <div id="viewport-pane" class="relative w-full lg:w-full h-[56vh] sm:h-[62vh] lg:h-full bg-slate-900 border-b lg:border-b-0 border-slate-800 flex-shrink-0 transition-all duration-300">
       <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
 
       <!-- 左上角標題與坐標系圖例 -->
-      <div class="absolute top-3 left-3 sm:top-4 sm:left-4 pointer-events-none flex flex-col gap-2 max-w-lg z-10">
+      <div id="top-left-hud" class="hud-auto-fade absolute top-3 left-3 sm:top-4 sm:left-4 pointer-events-none flex flex-col gap-2 max-w-lg z-10">
         <div class="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl px-4 py-2.5 shadow-xl pointer-events-auto">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
@@ -117,7 +125,20 @@
       </div>
 
       <!-- 頂部浮動檢視輔助工具列 -->
-      <div class="absolute top-3 right-3 sm:top-4 sm:right-4 flex flex-col items-end gap-2 z-10">
+      <div id="top-right-hud" class="hud-auto-fade absolute top-3 right-3 sm:top-4 sm:right-4 flex flex-col items-end gap-2 z-10">
+        <!-- 選單自動隱藏與展開快捷列 -->
+        <div class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl p-1.5 shadow-xl flex items-center gap-1.5">
+          <button id="btn-hud-autohide" onclick="toggleMenuAutoHide()" title="切換選單自動隱藏模式"
+            class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 transition flex items-center gap-1.5">
+            <span id="hud-autohide-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="hud-autohide-text">選單自動隱藏: 開</span>
+          </button>
+          <button id="btn-hud-toggle-menu" onclick="toggleMenuVisibility()" title="顯示或隱藏右側控制選單 (快捷鍵 H)"
+            class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+            展開控制選單 (H)
+          </button>
+        </div>
+
         <!-- 視角預設切換 -->
         <div class="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl p-1.5 shadow-xl flex flex-wrap justify-end gap-1.5">
           <button onclick="setCameraView('full')" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-sky-600 hover:bg-sky-500 text-white transition shadow-sm">
@@ -154,7 +175,7 @@
       </div>
 
       <!-- 左下角圖例與操作提示 -->
-      <div class="hidden sm:flex flex-wrap items-center gap-3 absolute bottom-3 left-4 bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-xl px-3.5 py-2 text-[11px] text-slate-300 pointer-events-none">
+      <div id="bottom-left-legend" class="hud-auto-fade hidden sm:flex flex-wrap items-center gap-3 absolute bottom-3 left-4 bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-xl px-3.5 py-2 text-[11px] text-slate-300 pointer-events-none">
         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>左臂 TCP 軌跡</span>
         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>右臂 TCP 軌跡</span>
         <span class="text-slate-600">|</span>
@@ -164,9 +185,35 @@
       </div>
     </div>
 
-    <!-- 右側：雙臂獨立控制與運動學遙測側邊欄 -->
-    <div class="w-full lg:w-[42%] xl:w-[38%] lg:h-full lg:overflow-y-auto bg-slate-950 p-4 sm:p-5 flex flex-col gap-4">
-      
+    <!-- 螢幕右側邊緣滑鼠感應喚醒區（當選單自動隱藏時，滑鼠移至最右側即自動滑出） -->
+    <div id="menu-edge-trigger" class="hidden lg:flex fixed top-0 right-0 bottom-0 w-4 z-20 items-center justify-end group cursor-pointer">
+      <div class="bg-slate-900/90 border-y border-l border-sky-400/50 text-sky-300 px-1.5 py-4 rounded-l-xl shadow-2xl opacity-75 group-hover:opacity-100 group-hover:bg-sky-950/90 transition flex flex-col items-center gap-1.5">
+        <span class="text-xs font-bold leading-none">◀</span>
+        <span class="text-[10px] font-semibold tracking-widest" style="writing-mode: vertical-rl;">控制選單</span>
+      </div>
+    </div>
+
+    <!-- 右側：雙臂獨立控制與運動學遙測側邊欄（支援自動隱藏滑出抽屜） -->
+    <div id="control-menu-drawer" class="w-full lg:fixed lg:top-0 lg:right-0 lg:bottom-0 lg:w-[450px] xl:w-[490px] lg:z-30 lg:overflow-y-auto bg-slate-950/95 backdrop-blur-xl lg:border-l lg:border-slate-800 lg:shadow-2xl p-4 sm:p-5 flex flex-col gap-4">
+
+      <!-- 選單頂部控制列：自動隱藏開關與手動收合 -->
+      <div class="sticky top-0 z-20 -mx-4 -mt-4 sm:-mx-5 sm:-mt-5 px-4 py-2.5 bg-slate-950/95 backdrop-blur-md border-b border-slate-800 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span id="drawer-state-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="drawer-state-label" class="text-[11px] font-medium text-slate-300">自動隱藏已啟用（滑鼠離開自動收合）</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-drawer-autohide" onclick="toggleMenuAutoHide()"
+            class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 hover:bg-emerald-500/30 transition">
+            自動隱藏: 開
+          </button>
+          <button onclick="setMenuVisible(false)" title="立即收合選單 (快捷鍵 H)"
+            class="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+            收合 ✕
+          </button>
+        </div>
+      </div>
+
       <!-- 1. 雙臂動作模式與快速同步/互換工具 -->
       <section class="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 shadow-lg">
         <div class="flex items-center justify-between mb-3">
@@ -292,15 +339,15 @@
           </button>
           <button onclick="applyAsymmetricPreset('wave_hold')" class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/70 text-left transition group">
             <div class="text-xs font-semibold text-slate-100 group-hover:text-amber-300">左高舉揮手 / 右前屈托舉</div>
-            <div class="text-[10px] font-mono text-slate-400 mt-0.5">J1:-150°,J2:25° | J4:-95°</div>
+            <div class="text-[10px] font-mono text-slate-400 mt-0.5">J1:-115°,J2:45° | J4:-95°</div>
           </button>
           <button onclick="applyAsymmetricPreset('side_spread')" class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/70 text-left transition group">
             <div class="text-xs font-semibold text-slate-100 group-hover:text-amber-300">雙臂側平舉展開</div>
             <div class="text-[10px] font-mono text-slate-400 mt-0.5">左 J2:+90° | 右 J2:-90°</div>
           </button>
           <button onclick="applyAsymmetricPreset('overhead_reach')" class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/70 text-left transition group">
-            <div class="text-xs font-semibold text-slate-100 group-hover:text-amber-300">左過頂伸展 / 右前伸抓取</div>
-            <div class="text-[10px] font-mono text-slate-400 mt-0.5">左 J1:-175° | 右 J1:-85°,J6:30°</div>
+            <div class="text-xs font-semibold text-slate-100 group-hover:text-amber-300">左高舉斜伸 / 右前伸抓取</div>
+            <div class="text-[10px] font-mono text-slate-400 mt-0.5">左 J1:-120°,J2:115° | 右 J1:-85°</div>
           </button>
           <button id="btn-async-demo" onclick="toggleAsyncDemo()" class="col-span-2 p-2.5 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/50 text-left transition flex items-center justify-between">
             <div>
@@ -308,7 +355,7 @@
                 <span id="demo-dot" class="w-2 h-2 rounded-full bg-purple-400"></span>
                 雙臂異步連續演示 (Async Dual-Arm Demo)
               </div>
-              <div class="text-[10px] text-purple-200/75 mt-0.5">左臂高位揮手與 J6∈[-38°,38°] 雙平行四連桿推拉 · 右臂胸前屈伸與 J5 自轉</div>
+              <div class="text-[10px] text-purple-200/75 mt-0.5">雙臂前側方安全區異步巡航 · 肘腕協調屈伸與 J6∈[-36°,36°] 四連桿推拉</div>
             </div>
             <span id="demo-status-badge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-400/40 shrink-0 ml-2">
               啟動
@@ -506,11 +553,11 @@
      * ============================================================================
      */
     const JOINT_BASE_CONFIGS = [
-      { id: 0, shortName: 'J1 肩俯仰 (Y)', axis: 'Y', leftMin: -180, leftMax: 45,  rightMin: -180, rightMax: 45 },
-      { id: 1, shortName: 'J2 肩外展 (X)', axis: 'X', leftMin: -10,  leftMax: 190, rightMin: -190, rightMax: 10 },
-      { id: 2, shortName: 'J3 臂自轉 (Z)', axis: 'Z', leftMin: -90,  leftMax: 90,  rightMin: -90,  rightMax: 90 },
-      { id: 3, shortName: 'J4 肘俯仰 (Y)', axis: 'Y', leftMin: -135, leftMax: 0,   rightMin: -135, rightMax: 0  },
-      { id: 4, shortName: 'J5 前臂轉 (Z)', axis: 'Z', leftMin: -90,  leftMax: 90,  rightMin: -90,  rightMax: 90 },
+      { id: 0, shortName: 'J1 肩俯仰 (Y)', axis: 'Y', leftMin: -125, leftMax: 45,  rightMin: -125, rightMax: 45 },
+      { id: 1, shortName: 'J2 肩外展 (X)', axis: 'X', leftMin: 0,    leftMax: 145, rightMin: -145, rightMax: 0  },
+      { id: 2, shortName: 'J3 臂自轉 (Z)', axis: 'Z', leftMin: -85,  leftMax: 85,  rightMin: -85,  rightMax: 85 },
+      { id: 3, shortName: 'J4 肘俯仰 (Y)', axis: 'Y', leftMin: -130, leftMax: 0,   rightMin: -130, rightMax: 0  },
+      { id: 4, shortName: 'J5 前臂轉 (Z)', axis: 'Z', leftMin: -85,  leftMax: 85,  rightMin: -85,  rightMax: 85 },
       { id: 5, shortName: 'J6 腕俯仰 (Y)', axis: 'Y', leftMin: -40,  leftMax: 40,  rightMin: -40,  rightMax: 40 },
       { id: 6, shortName: 'J7 腕側擺 (X)', axis: 'X', leftMin: -45,  leftMax: 45,  rightMin: -45,  rightMax: 45 },
     ];
@@ -2324,8 +2371,8 @@
         resetBothArms();
       } else if (presetKey === 'wave_hold') {
         animateArmsTo(
-          [deg(-150), deg(25), deg(10), deg(-70), deg(0), deg(20), deg(-15)],
-          [deg(-40), deg(-15), deg(0), deg(-95), deg(0), deg(15), deg(0)],
+          [deg(-115), deg(45), deg(15), deg(-75), deg(-15), deg(25), deg(-15)],
+          [deg(-45), deg(-18), deg(0), deg(-95), deg(0), deg(20), deg(0)],
           700
         );
       } else if (presetKey === 'side_spread') {
@@ -2336,8 +2383,8 @@
         );
       } else if (presetKey === 'overhead_reach') {
         animateArmsTo(
-          [deg(-175), deg(10), deg(0), deg(-10), deg(0), deg(0), deg(0)],
-          [deg(-85), deg(-10), deg(-15), deg(-20), deg(30), deg(30), deg(0)],
+          [deg(-120), deg(115), deg(10), deg(-15), deg(0), deg(10), deg(0)],
+          [deg(-85), deg(-15), deg(-15), deg(-25), deg(30), deg(30), deg(0)],
           700
         );
       }
@@ -2661,26 +2708,28 @@
         if (animRight.pushToServer) shouldPushToServer = true;
       }
 
-      // 3. 雙臂異步連續演示 (嚴格遵循各關節活動範圍)
+      // 3. 雙臂異步連續演示 (前側方安全作業區巡航，末端與頭部保持充足安全距離)
       if (asyncDemoActive) {
         const tSec = (now - asyncDemoStartTime) / 1000;
         const deg = (d) => (d * Math.PI) / 180;
 
-        qLeft[0] = clampJointAngle('left', 0, deg(-140 + 18 * Math.sin(tSec * 1.4)));
-        qLeft[1] = clampJointAngle('left', 1, deg(35 + 15 * Math.cos(tSec * 1.4)));
-        qLeft[2] = clampJointAngle('left', 2, deg(15 * Math.sin(tSec * 1.1)));
-        qLeft[3] = clampJointAngle('left', 3, deg(-65 + 25 * Math.sin(tSec * 2.1)));
-        qLeft[4] = clampJointAngle('left', 4, deg(20 * Math.cos(tSec * 1.8)));
-        qLeft[5] = clampJointAngle('left', 5, deg(38 * Math.sin(tSec * 3.2)));
-        qLeft[6] = clampJointAngle('left', 6, deg(25 * Math.cos(tSec * 2.4)));
+        // 左臂 (+Y 側)：前側方圓弧巡航 + 肘腕協調屈伸 + J6 雙平行四連桿推拉
+        qLeft[0] = clampJointAngle('left', 0, deg(-46 + 16 * Math.sin(tSec * 1.15)));
+        qLeft[1] = clampJointAngle('left', 1, deg(42 + 18 * Math.cos(tSec * 1.15)));
+        qLeft[2] = clampJointAngle('left', 2, deg(-16 + 14 * Math.sin(tSec * 0.95)));
+        qLeft[3] = clampJointAngle('left', 3, deg(-64 + 22 * Math.cos(tSec * 1.65)));
+        qLeft[4] = clampJointAngle('left', 4, deg(45 * Math.sin(tSec * 1.4)));
+        qLeft[5] = clampJointAngle('left', 5, deg(36 * Math.sin(tSec * 2.8)));
+        qLeft[6] = clampJointAngle('left', 6, deg(26 * Math.cos(tSec * 2.1)));
 
-        qRight[0] = clampJointAngle('right', 0, deg(-45 + 30 * Math.cos(tSec * 1.2)));
-        qRight[1] = clampJointAngle('right', 1, deg(-15 - 10 * Math.sin(tSec * 1.2)));
-        qRight[2] = clampJointAngle('right', 2, deg(-20 * Math.cos(tSec * 0.9)));
-        qRight[3] = clampJointAngle('right', 3, deg(-72 + 48 * Math.sin(tSec * 1.6)));
-        qRight[4] = clampJointAngle('right', 4, deg(75 * Math.sin(tSec * 1.5)));
-        qRight[5] = clampJointAngle('right', 5, deg(25 * Math.cos(tSec * 2.0)));
-        qRight[6] = clampJointAngle('right', 6, deg(-20 * Math.sin(tSec * 1.7)));
+        // 右臂 (-Y 側)：異步節拍前側擺動 + 前臂自轉 + 腕部四連桿推拉
+        qRight[0] = clampJointAngle('right', 0, deg(-42 + 18 * Math.cos(tSec * 1.05)));
+        qRight[1] = clampJointAngle('right', 1, deg(-38 - 18 * Math.sin(tSec * 1.05)));
+        qRight[2] = clampJointAngle('right', 2, deg(16 + 14 * Math.cos(tSec * 0.85)));
+        qRight[3] = clampJointAngle('right', 3, deg(-60 + 24 * Math.sin(tSec * 1.45)));
+        qRight[4] = clampJointAngle('right', 4, deg(65 * Math.cos(tSec * 1.35)));
+        qRight[5] = clampJointAngle('right', 5, deg(32 * Math.cos(tSec * 2.4)));
+        qRight[6] = clampJointAngle('right', 6, deg(-24 * Math.sin(tSec * 1.9)));
 
         updated = true;
         shouldPushToServer = true;
@@ -2695,6 +2744,239 @@
       renderer.render(scene, camera);
     }
 
+    /**
+     * ============================================================================
+     * 6. 選單自動隱藏 (Menu Auto-Hide) 與邊緣感應控制邏輯
+     * ============================================================================
+     */
+    let menuAutoHideEnabled = true;
+    let menuVisible = true;
+    let menuHideTimer = null;
+    let hudFadeTimer = null;
+    let isPointerInDrawer = false;
+    let isMenuInteracting = false;
+
+    function updateMenuAutoHideUI() {
+      const viewport = document.getElementById('viewport-pane');
+      const drawer = document.getElementById('control-menu-drawer');
+      const edgeTrigger = document.getElementById('menu-edge-trigger');
+      const btnHudAuto = document.getElementById('btn-hud-autohide');
+      const hudDot = document.getElementById('hud-autohide-dot');
+      const hudText = document.getElementById('hud-autohide-text');
+      const btnHudToggle = document.getElementById('btn-hud-toggle-menu');
+      const btnDrawerAuto = document.getElementById('btn-drawer-autohide');
+      const drawerLabel = document.getElementById('drawer-state-label');
+      const drawerDot = document.getElementById('drawer-state-dot');
+
+      if (!viewport || !drawer) return;
+
+      if (menuAutoHideEnabled) {
+        // 自動隱藏模式：3D 畫布保持 100% 全寬，右側選單為懸浮滑入抽屜
+        viewport.className = 'relative w-full lg:w-full h-[56vh] sm:h-[62vh] lg:h-full bg-slate-900 border-b lg:border-b-0 border-slate-800 flex-shrink-0 transition-all duration-300';
+        drawer.className =
+          'w-full lg:fixed lg:top-0 lg:right-0 lg:bottom-0 lg:w-[450px] xl:w-[490px] lg:z-30 lg:overflow-y-auto bg-slate-950/95 backdrop-blur-xl lg:border-l lg:border-slate-800 lg:shadow-2xl p-4 sm:p-5 flex flex-col gap-4 ' +
+          (menuVisible ? 'lg:translate-x-0 opacity-100 pointer-events-auto' : 'hidden lg:flex lg:translate-x-full opacity-0 pointer-events-none');
+
+        if (edgeTrigger) {
+          edgeTrigger.classList.toggle('lg:hidden', menuVisible);
+        }
+        if (btnHudAuto) {
+          btnHudAuto.className = 'px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 transition flex items-center gap-1.5';
+        }
+        if (hudDot) hudDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        if (hudText) hudText.textContent = '選單自動隱藏: 開';
+        if (btnDrawerAuto) {
+          btnDrawerAuto.className = 'px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 hover:bg-emerald-500/30 transition';
+          btnDrawerAuto.textContent = '自動隱藏: 開';
+        }
+        if (drawerLabel) drawerLabel.textContent = '自動隱藏已啟用（滑鼠離開自動收合）';
+        if (drawerDot) drawerDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+      } else {
+        // 釘選固定模式：左右並排顯示，或手動完全收合
+        if (menuVisible) {
+          viewport.className = 'relative w-full lg:w-[58%] xl:w-[62%] h-[56vh] sm:h-[62vh] lg:h-full bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-800 flex-shrink-0 transition-all duration-300';
+          drawer.className = 'w-full lg:w-[42%] xl:w-[38%] lg:h-full lg:overflow-y-auto bg-slate-950 p-4 sm:p-5 flex flex-col gap-4 lg:translate-x-0 opacity-100 pointer-events-auto';
+        } else {
+          viewport.className = 'relative w-full lg:w-full h-[56vh] sm:h-[62vh] lg:h-full bg-slate-900 border-b lg:border-b-0 border-slate-800 flex-shrink-0 transition-all duration-300';
+          drawer.className = 'hidden';
+        }
+
+        if (edgeTrigger) edgeTrigger.classList.add('lg:hidden');
+        if (btnHudAuto) {
+          btnHudAuto.className = 'px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition flex items-center gap-1.5';
+        }
+        if (hudDot) hudDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        if (hudText) hudText.textContent = '選單自動隱藏: 關';
+        if (btnDrawerAuto) {
+          btnDrawerAuto.className = 'px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition';
+          btnDrawerAuto.textContent = '自動隱藏: 關';
+        }
+        if (drawerLabel) drawerLabel.textContent = '選單已固定顯示（點擊收合可全螢幕檢視）';
+        if (drawerDot) drawerDot.className = 'w-2 h-2 rounded-full bg-sky-400';
+      }
+
+      if (btnHudToggle) {
+        btnHudToggle.textContent = menuVisible ? '收合控制選單 (H)' : '展開控制選單 (H)';
+      }
+
+      setTimeout(onWindowResize, 320);
+    }
+
+    function setMenuVisible(visible) {
+      if (menuHideTimer) {
+        clearTimeout(menuHideTimer);
+        menuHideTimer = null;
+      }
+      menuVisible = Boolean(visible);
+      updateMenuAutoHideUI();
+    }
+
+    function scheduleMenuAutoHide(delayMs = 1200) {
+      if (!menuAutoHideEnabled) return;
+      if (menuHideTimer) clearTimeout(menuHideTimer);
+
+      menuHideTimer = setTimeout(() => {
+        const drawer = document.getElementById('control-menu-drawer');
+        const activeEl = document.activeElement;
+        const isTypingInDrawer =
+          drawer &&
+          activeEl &&
+          drawer.contains(activeEl) &&
+          ['INPUT', 'SELECT', 'TEXTAREA'].includes(activeEl.tagName);
+
+        if (menuAutoHideEnabled && !isPointerInDrawer && !isMenuInteracting && !isTypingInDrawer) {
+          setMenuVisible(false);
+        }
+      }, delayMs);
+    }
+
+    function toggleMenuAutoHide() {
+      menuAutoHideEnabled = !menuAutoHideEnabled;
+      if (menuAutoHideEnabled) {
+        updateMenuAutoHideUI();
+        if (!isPointerInDrawer) {
+          scheduleMenuAutoHide(1400);
+        }
+        showToast('已開啟「選單自動隱藏」：滑鼠移至螢幕右側自動展開，離開自動收合');
+      } else {
+        setMenuVisible(true);
+        showToast('已關閉「選單自動隱藏」：右側控制選單已固定');
+      }
+    }
+
+    function toggleMenuVisibility() {
+      const nextState = !menuVisible;
+      setMenuVisible(nextState);
+      if (nextState && menuAutoHideEnabled && !isPointerInDrawer) {
+        scheduleMenuAutoHide(2200);
+      }
+    }
+
+    function wakeFloatingHuds() {
+      const topLeft = document.getElementById('top-left-hud');
+      const topRight = document.getElementById('top-right-hud');
+      const bottomLegend = document.getElementById('bottom-left-legend');
+      [topLeft, topRight, bottomLegend].forEach((el) => {
+        if (el) el.style.opacity = '1';
+      });
+
+      if (hudFadeTimer) clearTimeout(hudFadeTimer);
+      if (!menuAutoHideEnabled) return;
+
+      hudFadeTimer = setTimeout(() => {
+        if (!menuAutoHideEnabled) return;
+        if (topRight && !topRight.matches(':hover')) topRight.style.opacity = '0.28';
+        if (bottomLegend) bottomLegend.style.opacity = '0.25';
+      }, 3200);
+    }
+
+    function initMenuAutoHide() {
+      const drawer = document.getElementById('control-menu-drawer');
+      const edgeTrigger = document.getElementById('menu-edge-trigger');
+      const canvasEl = document.getElementById('canvas-container');
+      const topRightHud = document.getElementById('top-right-hud');
+
+      if (edgeTrigger) {
+        edgeTrigger.addEventListener('mouseenter', () => {
+          if (menuAutoHideEnabled) setMenuVisible(true);
+        });
+        edgeTrigger.addEventListener('click', () => setMenuVisible(true));
+      }
+
+      if (drawer) {
+        drawer.addEventListener('mouseenter', () => {
+          isPointerInDrawer = true;
+          if (menuHideTimer) {
+            clearTimeout(menuHideTimer);
+            menuHideTimer = null;
+          }
+        });
+
+        drawer.addEventListener('mouseleave', () => {
+          isPointerInDrawer = false;
+          if (menuAutoHideEnabled && !isMenuInteracting) {
+            scheduleMenuAutoHide(1100);
+          }
+        });
+
+        drawer.addEventListener('pointerdown', () => {
+          isMenuInteracting = true;
+          if (menuHideTimer) {
+            clearTimeout(menuHideTimer);
+            menuHideTimer = null;
+          }
+        });
+
+        drawer.addEventListener('focusout', () => {
+          if (menuAutoHideEnabled && !isPointerInDrawer && !isMenuInteracting) {
+            scheduleMenuAutoHide(1100);
+          }
+        });
+      }
+
+      window.addEventListener('pointerup', () => {
+        if (isMenuInteracting) {
+          isMenuInteracting = false;
+          if (menuAutoHideEnabled && !isPointerInDrawer) {
+            scheduleMenuAutoHide(1200);
+          }
+        }
+      });
+
+      // 在 3D 畫布上按住旋轉/縮放視角時，立即自動收合右側選單以獲得無遮擋視野
+      if (canvasEl) {
+        canvasEl.addEventListener('pointerdown', () => {
+          if (menuAutoHideEnabled && menuVisible) {
+            setMenuVisible(false);
+          }
+        });
+      }
+
+      if (topRightHud) {
+        topRightHud.addEventListener('mouseenter', () => {
+          if (hudFadeTimer) clearTimeout(hudFadeTimer);
+          topRightHud.style.opacity = '1';
+        });
+        topRightHud.addEventListener('mouseleave', wakeFloatingHuds);
+      }
+
+      window.addEventListener('mousemove', wakeFloatingHuds, { passive: true });
+
+      // 鍵盤快捷鍵 H：快速切換選單展開/收合
+      window.addEventListener('keydown', (e) => {
+        const tag = e.target && e.target.tagName;
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+        if (e.key === 'h' || e.key === 'H') {
+          toggleMenuVisibility();
+        }
+      });
+
+      updateMenuAutoHideUI();
+      wakeFloatingHuds();
+      // 首次載入展示 2.4 秒後自動收合右側選單
+      scheduleMenuAutoHide(2400);
+    }
+
     window.onload = function () {
       buildDualJointSliders();
       initThreeScene();
@@ -2704,6 +2986,7 @@
       syncAllSliders();
       updateArmAndTelemetry(false);
       fillIkFromCurrentPose();
+      initMenuAutoHide();
       pollFlaskServerState(true);
       setInterval(() => pollFlaskServerState(false), 250);
       requestAnimationFrame(animate);
