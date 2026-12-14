@@ -1,8 +1,33 @@
-import math
-from typing import Dict, List, Literal, Optional, Sequence, Tuple
-import numpy as np
-import requests
+"""
+雙臂 7-DoF 人形機器人 Python 運動控制器 (Motion Controller)
+================================================================
+功能說明:
+1. 完整將前端運動控制邏輯移植為純 Python 版本 (僅依賴 Python 標準庫，無需額外安裝套件):
+   - 雙臂控制模式切換: 獨立動作模式 ('independent') 與矢狀面鏡像連動模式 ('mirror')
+   - 雙臂姿態編排工具: 左→右同向/鏡像複製、左右臂姿態互換、單臂/雙臂平滑歸零
+   - 關節空間軌跡規劃 (Joint-Space Trajectory): 支援線性、三次 (Cubic)、五次 (Quintic) 多項式加減速插值
+   - 笛卡爾空間直線與姿態軌跡規劃 (Cartesian Linear + Quaternion SLERP): 連續求解 7-DoF 阻尼最小二乘 (DLS) IK
+   - 預設非對稱動作庫與雙臂異步連續演示 (Async Dual-Arm Demo) 與雙臂畫圓軌跡追蹤
+2. 雙執行後端自動切換 (Dual Backend):
+   - 遠端伺服器模式: 自動連線至 `robot_fk_server.py` (http://127.0.0.1:5000)，即時驅動 3D 網頁畫面
+   - 本地模擬模式: 若未啟動 Flask 伺服器，則自動切換為本地純 Python 運動學模擬與遙測輸出
 
+使用方式:
+    # 方式 A (推薦): 先在另一個終端機啟動 3D 視覺化伺服器，再執行本運動控制器
+    python robot_fk_server.py
+    python dual_arm_motion_controller.py
+
+    # 方式 B: 直接獨立執行 (自動進入本地純 Python 運動學模擬模式)
+    python dual_arm_motion_controller.py
+"""
+
+import json
+import math
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from typing import Dict, List, Literal, Optional, Sequence, Tuple
 
 ArmSide = Literal["left", "right"]
 ControlMode = Literal["independent", "mirror"]
@@ -24,20 +49,20 @@ DEFAULT_LINK_LENGTHS: Dict[str, float] = {
 # 左右臂 7-DoF 物理關節活動範圍限位 [J1..J7] (單位: 度 deg)
 JOINT_LIMITS_DEG: Dict[ArmSide, List[Tuple[float, float]]] = {
     "left": [
-        (-180.0, 45.0),   # J1 肩俯仰 (Y)
-        (-10.0, 190.0),   # J2 肩外展 (X, +Y側)
-        (-90.0, 90.0),    # J3 臂自轉 (Z)
-        (-135.0, 0.0),    # J4 肘俯仰 (Y)
-        (-90.0, 90.0),    # J5 前臂轉 (Z)
+        (-125.0, 45.0),   # J1 肩俯仰 (Y)
+        (0.0, 145.0),     # J2 肩外展 (X, +Y側)
+        (-85.0, 85.0),    # J3 臂自轉 (Z)
+        (-130.0, 0.0),    # J4 肘俯仰 (Y)
+        (-85.0, 85.0),    # J5 前臂轉 (Z)
         (-40.0, 40.0),    # J6 腕俯仰 (Y)
         (-45.0, 45.0),    # J7 腕側擺 (X)
     ],
     "right": [
-        (-180.0, 45.0),   # J1 肩俯仰 (Y)
-        (-190.0, 10.0),   # J2 肩外展 (X, -Y側)
-        (-90.0, 90.0),    # J3 臂自轉 (Z)
-        (-135.0, 0.0),    # J4 肘俯仰 (Y)
-        (-90.0, 90.0),    # J5 前臂轉 (Z)
+        (-125.0, 45.0),   # J1 肩俯仰 (Y)
+        (-145.0, 0.0),    # J2 肩外展 (X, -Y側)
+        (-85.0, 85.0),    # J3 臂自轉 (Z)
+        (-130.0, 0.0),    # J4 肘俯仰 (Y)
+        (-85.0, 85.0),    # J5 前臂轉 (Z)
         (-40.0, 40.0),    # J6 腕俯仰 (Y)
         (-45.0, 45.0),    # J7 腕側擺 (X)
     ],
@@ -466,40 +491,3 @@ def solve_arm_ik(
     converged = best_pos_err < 2e-3 and (not solve_ori or best_ori_err < 2e-2)
     return best_q, best_pos_err, best_ori_err, converged
 
-
-if __name__ == "__main__":
-
-    xyz = (0.4, 0.20, 0.10)
-    target_rot = rpy_to_rot_matrix(0.00, -np.pi / 2, 0.00)
-    side: Literal["left", "right"] = "left"
-    q_init = [0.0] * 7
-    frame: Literal["torso", "shoulder"] = "torso"
-
-    q_sol, pos_err, ori_err, converged = solve_arm_ik(
-        target_xyz=xyz,
-        target_rot=target_rot,
-        side=side,
-        lengths=DEFAULT_LINK_LENGTHS,
-        q_init=q_init,
-        frame=frame,
-        continuous_tracking=False,
-    )
-    print(q_sol)
-    print(pos_err, ori_err, converged)
-
-    """
-    更新伺服器全局變量中的雙臂電機位置:
-    支援 JSON 欄位:
-      - left_rad:  [float x 7] (左臂目標弧度)
-      - left_deg:  [float x 7] (左臂目標角度，若同時提供則以 left_rad 優先)
-      - right_rad: [float x 7] (右臂目標弧度)
-      - right_deg: [float x 7] (右臂目標角度，若同時提供則以 right_rad 優先)
-      - link_lengths: {"W": ..., "L1": ..., "L2": ..., "L3": ..., "J1_cant_deg": ...} (選填)
-    """
-    data = {
-        "left_rad": q_sol,
-        "right_rad": [0.0] * 7,
-        "link_lengths": DEFAULT_LINK_LENGTHS,
-    }
-    res = requests.post(url="http://127.0.0.1:5000/api/motors", json=data)
-    print(res.text)
