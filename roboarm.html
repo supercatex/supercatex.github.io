@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>雙臂 7-DoF 人形機器人正向運動學 Flask 3D 控制台</title>
+  <title>雙臂 7-DoF 人形機器人正向運動學 3D 可視化系統（左右臂獨立動作）</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter, JetBrains Mono & Noto Sans TC -->
@@ -87,24 +87,19 @@
 <body class="bg-slate-950 text-slate-100 font-sans antialiased overflow-x-hidden selection:bg-sky-500/30 selection:text-sky-200">
   <!-- 主版面：左側 3D 畫布 + 右側雙臂獨立控制與運動學面板 -->
   <div class="flex flex-col lg:flex-row min-h-screen lg:h-screen lg:overflow-hidden">
-
+    
     <!-- 左側：3D 視口區域 -->
     <div class="relative w-full lg:w-[58%] xl:w-[62%] h-[56vh] sm:h-[62vh] lg:h-full bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-800 flex-shrink-0">
       <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
 
-      <!-- 左上角標題、Flask 全局變量連線狀態與坐標系圖例 -->
+      <!-- 左上角標題與坐標系圖例 -->
       <div class="absolute top-3 left-3 sm:top-4 sm:left-4 pointer-events-none flex flex-col gap-2 max-w-lg z-10">
         <div class="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl px-4 py-2.5 shadow-xl pointer-events-auto">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span id="flask-status-dot" class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-              <h1 class="text-sm sm:text-base font-bold tracking-wide text-slate-100">
-                雙臂 7-DoF 正向運動學（Flask 全局電機同步）
-              </h1>
-            </div>
-            <span id="flask-sync-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
-              API /api/motors · v1
-            </span>
+          <div class="flex items-center gap-2.5">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <h1 class="text-sm sm:text-base font-bold tracking-wide text-slate-100">
+              雙臂 7-DoF 人形機器人正向運動學（左右臂獨立動作）
+            </h1>
           </div>
           <p class="text-[11px] sm:text-xs text-slate-400 mt-1">
             ROS REP-103 Z-Up 坐標系：
@@ -118,6 +113,7 @@
 
       <!-- 頂部浮動檢視輔助工具列 -->
       <div class="absolute top-3 right-3 sm:top-4 sm:right-4 flex flex-col items-end gap-2 z-10">
+        <!-- 視角預設切換 -->
         <div class="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl p-1.5 shadow-xl flex flex-wrap justify-end gap-1.5">
           <button onclick="setCameraView('full')" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-sky-600 hover:bg-sky-500 text-white transition shadow-sm">
             全身正面視角
@@ -130,6 +126,7 @@
           </button>
         </div>
 
+        <!-- 視覺化開關控制 -->
         <div class="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl px-3.5 py-2.5 shadow-xl flex flex-col gap-2 text-xs">
           <label class="flex items-center gap-2 cursor-pointer select-none text-slate-200 hover:text-white">
             <input id="toggle-forearm-xray" type="checkbox" class="rounded border-slate-600 bg-slate-800 text-sky-500 focus:ring-0" />
@@ -164,7 +161,7 @@
 
     <!-- 右側：雙臂獨立控制與運動學遙測側邊欄 -->
     <div class="w-full lg:w-[42%] xl:w-[38%] lg:h-full lg:overflow-y-auto bg-slate-950 p-4 sm:p-5 flex flex-col gap-4">
-
+      
       <!-- 1. 雙臂動作模式與快速同步/互換工具 -->
       <section class="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 shadow-lg">
         <div class="flex items-center justify-between mb-3">
@@ -177,6 +174,7 @@
           </span>
         </div>
 
+        <!-- 獨立動作 vs 鏡像連動 切換 -->
         <div class="grid grid-cols-2 gap-2 p-1 bg-slate-950 rounded-xl border border-slate-800 mb-3">
           <button id="btn-mode-independent" onclick="setControlMode('independent')"
             class="py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 shadow-sm">
@@ -188,6 +186,7 @@
           </button>
         </div>
 
+        <!-- 快速動作複製與互換按鈕 -->
         <div class="grid grid-cols-3 gap-2">
           <button onclick="copyLeftToRight('same')" class="py-1.5 px-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-slate-200 transition">
             左 → 右同向複製
@@ -201,12 +200,12 @@
         </div>
       </section>
 
-      <!-- 1.5 末端位姿 IK 目標設定 (POST /api/ik) -->
+      <!-- 1.5 純前端 JS 末端位姿 IK 控制 (無需後端伺服器) -->
       <section class="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 shadow-lg">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
             <span class="w-1.5 h-4 bg-rose-400 rounded-full"></span>
-            末端位姿 IK 控制 (POST /api/ik)
+            末端位姿 IK 控制 (純前端 JS 求解)
           </h2>
           <div class="flex items-center gap-1.5">
             <select id="ik-side-select" onchange="fillIkFromCurrentPose()"
@@ -265,7 +264,7 @@
           </button>
           <button onclick="submitIkTargetPose()"
             class="py-1.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/50 text-xs font-semibold text-rose-200 transition">
-            IK 求解並更新畫面
+            IK 求解並平滑移動
           </button>
         </div>
       </section>
@@ -302,9 +301,9 @@
             <div>
               <div class="text-xs font-semibold text-purple-300 flex items-center gap-2">
                 <span id="demo-dot" class="w-2 h-2 rounded-full bg-purple-400"></span>
-                雙臂異步連續演示 (同步寫入伺服器全局變量)
+                雙臂異步連續演示 (Async Dual-Arm Demo)
               </div>
-              <div class="text-[10px] text-purple-200/75 mt-0.5">左臂高位揮手與 J6∈[-38°,38°] 四連桿推拉 · 右臂胸前屈伸與 J5 自轉</div>
+              <div class="text-[10px] text-purple-200/75 mt-0.5">左臂高位揮手與 J6∈[-38°,38°] 雙平行四連桿推拉 · 右臂胸前屈伸與 J5 自轉</div>
             </div>
             <span id="demo-status-badge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-400/40 shrink-0 ml-2">
               啟動
@@ -313,7 +312,7 @@
         </div>
       </section>
 
-      <!-- 3. 雙臂並排獨立關節滑桿控制 -->
+      <!-- 3. 雙臂並排獨立關節滑桿控制 (左臂 qL1~qL7 | 右臂 qR1~qR7) -->
       <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
         <div class="flex items-center justify-between mb-3">
           <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
@@ -330,25 +329,27 @@
           </div>
         </div>
 
+        <!-- 並排雙欄標題列 -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2">
           <div class="bg-amber-500/10 border border-amber-400/30 rounded-xl px-3 py-1.5 flex items-center justify-between">
             <span class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full bg-amber-400"></span>左臂 q_L (+Y 側)
             </span>
-            <span class="text-[10px] font-mono text-amber-200/70">LEFT_ARM_MOTORS</span>
+            <span class="text-[10px] font-mono text-amber-200/70">Left Arm</span>
           </div>
           <div class="bg-sky-500/10 border border-sky-400/30 rounded-xl px-3 py-1.5 flex items-center justify-between">
             <span class="text-xs font-bold text-sky-300 flex items-center gap-1.5">
               <span class="w-2 h-2 rounded-full bg-sky-400"></span>右臂 q_R (-Y 側)
             </span>
-            <span class="text-[10px] font-mono text-sky-200/70">RIGHT_ARM_MOTORS</span>
+            <span class="text-[10px] font-mono text-sky-200/70">Right Arm</span>
           </div>
         </div>
 
+        <!-- 7 列關節並排滑桿容器 -->
         <div id="dual-joint-sliders-container" class="flex flex-col gap-2"></div>
       </section>
 
-      <!-- 4. 連桿幾何尺寸與肩部安裝偏角設定 -->
+      <!-- 4. 連桿幾何尺寸與肩距設定 -->
       <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
         <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2 mb-3">
           <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
@@ -390,6 +391,7 @@
             <span class="w-1.5 h-4 bg-purple-400 rounded-full"></span>
             雙臂即時 FK 遙測對比
           </h2>
+          <!-- 坐標系基準切換：{Torso} 全局 vs {L0}/{R0} 局部肩部 -->
           <div class="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 text-[11px]">
             <button id="btn-frame-torso" onclick="setTelemetryFrame('torso')"
               class="px-2 py-0.5 rounded-md bg-purple-500/25 text-purple-200 font-medium transition">
@@ -402,7 +404,9 @@
           </div>
         </div>
 
+        <!-- 左右臂 TCP 位置並排對比卡片 -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3 font-mono">
+          <!-- 左臂卡片 -->
           <div class="bg-slate-950/90 border border-amber-400/30 rounded-xl p-3">
             <div class="flex items-center justify-between mb-1.5">
               <span class="text-xs font-bold text-amber-300 font-sans">左臂 TCP_L</span>
@@ -424,6 +428,7 @@
             </div>
           </div>
 
+          <!-- 右臂卡片 -->
           <div class="bg-slate-950/90 border border-sky-400/30 rounded-xl p-3">
             <div class="flex items-center justify-between mb-1.5">
               <span class="text-xs font-bold text-sky-300 font-sans">右臂 TCP_R</span>
@@ -446,6 +451,7 @@
           </div>
         </div>
 
+        <!-- 4x4 齊次變換矩陣檢視器 (可切換左臂 T_L 或右臂 T_R) -->
         <div>
           <div class="flex items-center justify-between mb-1.5">
             <div class="flex items-center gap-1.5">
@@ -465,7 +471,9 @@
           </div>
           <div class="bg-slate-950 border border-slate-800 rounded-xl p-2 overflow-x-auto">
             <table class="w-full text-right font-mono text-[11px] sm:text-xs border-collapse">
-              <tbody id="matrix-table-body" class="divide-y divide-slate-900"></tbody>
+              <tbody id="matrix-table-body" class="divide-y divide-slate-900">
+                <!-- 由 JavaScript 動態填入 4x4 數值 -->
+              </tbody>
             </table>
           </div>
         </div>
@@ -474,7 +482,7 @@
     </div>
   </div>
 
-  <!-- 輕量提示氣泡 -->
+  <!-- 輕量提示氣泡 (取代 alert) -->
   <div id="toast-msg" class="fixed bottom-5 right-5 bg-slate-800 border border-sky-500/50 text-slate-100 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium opacity-0 pointer-events-none transition-opacity duration-300 z-50">
     已複製矩陣至剪貼簿
   </div>
@@ -495,17 +503,24 @@
       { id: 6, shortName: 'J7 腕側擺 (X)', axis: 'X', leftMin: -45,  leftMax: 45,  rightMin: -45,  rightMax: 45 },
     ];
 
+    // 雙臂矢狀面 (XZ) 鏡像對稱符號係數 (僅在「雙臂鏡像連動」或「左 → 右鏡像複製」時使用)
     const MIRROR_SIGNS = [1, -1, -1, 1, -1, 1, -1];
 
+    // 左右臂完全獨立的 7-DoF 關節角度陣列 (弧度 rad)
     let qLeft  = [0, 0, 0, 0, 0, 0, 0];
     let qRight = [0, 0, 0, 0, 0, 0, 0];
 
+    // 控制模式：預設為 'independent' (雙臂獨立動作)，可切換為 'mirror'
     let controlMode = 'independent';
+
+    // 遙測坐標系基準 ('torso' | 'shoulder') 與 4x4 矩陣顯示對象 ('left' | 'right')
     let telemetryFrame = 'torso';
     let matrixArm = 'left';
 
+    // 連桿幾何尺寸、雙肩寬度 (公尺 m) 與 J1 安裝偏角 (度 deg)
     let linkLengths = { W: 0.18, L1: 0.20, L2: 0.20, L3: 0.16, J1_cant_deg: 10 };
 
+    // 左右臂獨立平滑插值動畫狀態
     let animLeft = {
       active: false,
       startQ: [...qLeft],
@@ -521,15 +536,13 @@
       duration: 650,
     };
 
+    // 雙臂異步連續演示狀態
     let asyncDemoActive = false;
     let asyncDemoStartTime = 0;
 
-    // Flask 後端全局變量同步狀態
-    let serverStateVersion = 0;
-    let isSyncingFromServer = false;
-    let lastPushTimestamp = 0;
-    let pendingPushTimer = null;
-
+    /**
+     * 將關節弧度限制在該手臂與該關節的物理活動範圍內
+     */
     function clampJointAngle(side, idx, radVal) {
       const cfg = JOINT_BASE_CONFIGS[idx];
       const minDeg = side === 'left' ? cfg.leftMin : cfg.rightMin;
@@ -541,122 +554,6 @@
 
     function clampJointLimits(side, qArr) {
       return qArr.map((val, idx) => clampJointAngle(side, idx, val));
-    }
-
-    /**
-     * ============================================================================
-     * 1.5 Flask 伺服器全局電機變量雙向同步
-     * ============================================================================
-     */
-    function schedulePushToFlask() {
-      if (isSyncingFromServer) return;
-      const now = performance.now();
-      const elapsed = now - lastPushTimestamp;
-
-      if (elapsed >= 60) {
-        if (pendingPushTimer) {
-          clearTimeout(pendingPushTimer);
-          pendingPushTimer = null;
-        }
-        pushMotorsToFlask();
-      } else if (!pendingPushTimer) {
-        pendingPushTimer = setTimeout(() => {
-          pendingPushTimer = null;
-          pushMotorsToFlask();
-        }, 60 - elapsed);
-      }
-    }
-
-    async function pushMotorsToFlask() {
-      lastPushTimestamp = performance.now();
-      try {
-        const res = await fetch('/api/motors', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            left_rad: qLeft,
-            right_rad: qRight,
-            link_lengths: linkLengths,
-          }),
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data && typeof data.version === 'number') {
-          serverStateVersion = data.version;
-          updateFlaskBadge(true, serverStateVersion);
-        }
-      } catch (err) {
-        updateFlaskBadge(false, serverStateVersion);
-      }
-    }
-
-    async function pollFlaskServerState(initialLoad = false) {
-      if (!initialLoad && (animLeft.active || animRight.active || asyncDemoActive)) {
-        return;
-      }
-      try {
-        const res = await fetch('/api/state');
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!data || data.status !== 'ok') return;
-
-        updateFlaskBadge(true, data.version);
-
-        if (initialLoad || data.version > serverStateVersion) {
-          serverStateVersion = data.version;
-          isSyncingFromServer = true;
-          try {
-            if (Array.isArray(data.left_rad) && data.left_rad.length === 7) {
-              qLeft = clampJointLimits('left', data.left_rad);
-            }
-            if (Array.isArray(data.right_rad) && data.right_rad.length === 7) {
-              qRight = clampJointLimits('right', data.right_rad);
-            }
-            if (data.link_lengths) {
-              let dimsChanged = false;
-              ['W', 'L1', 'L2', 'L3'].forEach((k) => {
-                if (typeof data.link_lengths[k] === 'number' && data.link_lengths[k] !== linkLengths[k]) {
-                  linkLengths[k] = data.link_lengths[k];
-                  const inp = document.getElementById(`input-${k}`);
-                  if (inp) inp.value = linkLengths[k].toFixed(2);
-                  dimsChanged = true;
-                }
-              });
-              if (typeof data.link_lengths.J1_cant_deg === 'number' && data.link_lengths.J1_cant_deg !== linkLengths.J1_cant_deg) {
-                linkLengths.J1_cant_deg = data.link_lengths.J1_cant_deg;
-                const inpCant = document.getElementById('input-J1-cant');
-                if (inpCant) inpCant.value = linkLengths.J1_cant_deg.toFixed(0);
-                dimsChanged = true;
-              }
-              if (dimsChanged) {
-                if (updateTorsoWidthCallback) updateTorsoWidthCallback();
-                rebuildGeometryCallbacks.forEach((fn) => fn());
-              }
-            }
-            syncAllSliders();
-            updateArmAndTelemetry(false);
-          } finally {
-            isSyncingFromServer = false;
-          }
-        }
-      } catch (err) {
-        updateFlaskBadge(false, serverStateVersion);
-      }
-    }
-
-    function updateFlaskBadge(connected, version) {
-      const badge = document.getElementById('flask-sync-badge');
-      const dot = document.getElementById('flask-status-dot');
-      if (!badge || !dot) return;
-      if (connected) {
-        badge.textContent = `Flask 全局同步 · v${version}`;
-        badge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
-        dot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
-      } else {
-        badge.textContent = 'Flask 離線';
-        badge.className = 'text-[10px] font-mono px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-400/40';
-        dot.className = 'inline-block w-2.5 h-2.5 rounded-full bg-rose-400';
-      }
     }
 
     /**
@@ -677,12 +574,16 @@
     let forearmTranslucentMaterials = [];
     let gizmoGroups = [];
 
+    // 雙臂獨立 TCP 運動軌跡
     const MAX_TRAIL_POINTS = 400;
     const trails = {
       left:  { positions: [], geometry: null, line: null, color: 0xfacc15 },
       right: { positions: [], geometry: null, line: null, color: 0x38bdf8 },
     };
 
+    /**
+     * 建立自訂 RGB 三軸坐標指示器 (紅=X, 綠=Y, 藍=Z)
+     */
     function createRGBGizmo(length = 0.085, radius = 0.0028) {
       const group = new THREE.Group();
       const headLen = length * 0.25;
@@ -723,6 +624,9 @@
       return group;
     }
 
+    /**
+     * 初始化 Three.js 場景、三點式照明與地面網格
+     */
     function initThreeScene() {
       const container = document.getElementById('canvas-container');
       const width = container.clientWidth;
@@ -751,6 +655,7 @@
       controls.maxDistance = 4.2;
       controls.update();
 
+      // 三點式照明 + 半球環境光
       const ambientLight = new THREE.AmbientLight(0xe2e8f0, 0.58);
       scene.add(ambientLight);
 
@@ -771,6 +676,7 @@
       fillBackLight.position.set(-1.5, 0.8, -1.6);
       scene.add(fillBackLight);
 
+      // 地面網格與平面
       const floorY = -0.82;
       const gridHelper = new THREE.GridHelper(3.4, 34, 0x334155, 0x1e293b);
       gridHelper.position.y = floorY;
@@ -785,6 +691,7 @@
       floorMesh.receiveShadow = true;
       scene.add(floorMesh);
 
+      // 建立機器人學 Z-Up 根節點 (原點位於雙肩中心 {Torso})
       robotRoot = new THREE.Group();
       robotRoot.rotation.x = -Math.PI / 2;
       scene.add(robotRoot);
@@ -797,6 +704,9 @@
       window.addEventListener('resize', onWindowResize);
     }
 
+    /**
+     * 建構中央軀幹參考與方形黑色頭部螢幕（置中於 Y = 0，連接左右兩肩 Y = ±W/2）
+     */
     function buildTorsoReference() {
       const torsoGroup = new THREE.Group();
 
@@ -815,6 +725,7 @@
         opacity: 0.42,
       });
 
+      // 左右肩基座連接法蘭 (隨肩寬 W 動態調整)
       const leftFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.030, 1, 24), torsoMat);
       const rightFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.030, 1, 24), torsoMat);
       torsoGroup.add(leftFlange, rightFlange);
@@ -830,6 +741,7 @@
         rightFlange.position.set(0, -(chestHalfY + flangeLen / 2), 0);
       };
 
+      // 梯形胸廓外殼 (中心位於 Y = 0, Z = -0.14)
       const chestGeo = new THREE.CylinderGeometry(0.088, 0.142, 0.34, 4);
       chestGeo.rotateX(Math.PI / 2);
       chestGeo.rotateZ(Math.PI / 4);
@@ -841,20 +753,24 @@
       chestEdges.position.copy(chestMesh.position);
       torsoGroup.add(chestEdges);
 
+      // 中央立柱支架
       const pillarMesh = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.048, 0.85), torsoMat);
       pillarMesh.position.set(0, 0, -0.39);
       torsoGroup.add(pillarMesh);
 
+      // 頸部連接座
       const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.042, 0.07, 20), torsoMat);
       neckMesh.rotation.x = Math.PI / 2;
       neckMesh.position.set(0, 0, 0.055);
       torsoGroup.add(neckMesh);
 
+      // 方形頭部外框 (置中於 Y = 0, Z = +0.19)
       const headBoxGeo = new THREE.BoxGeometry(0.14, 0.21, 0.21);
       const headBoxMesh = new THREE.Mesh(headBoxGeo, torsoMat);
       headBoxMesh.position.set(0, 0, 0.19);
       torsoGroup.add(headBoxMesh);
 
+      // 黑色螢幕面板 (朝向 +X 正前方)
       const screenPanel = new THREE.Mesh(
         new THREE.PlaneGeometry(0.165, 0.165),
         new THREE.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.80 })
@@ -864,8 +780,10 @@
       screenPanel.position.set(0.071, 0, 0.19);
       torsoGroup.add(screenPanel);
 
+      // 螢幕上的白色「PC」標誌
       const logoMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.92 });
 
+      // 字母「P」(-Y 左側)
       const pStem = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.013, 0.078), logoMat);
       pStem.position.set(0.073, -0.0435, 0.190);
 
@@ -878,6 +796,7 @@
       const pRightLoop = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.013, 0.0195), logoMat);
       pRightLoop.position.set(0.073, -0.0125, 0.20625);
 
+      // 字母「C」(+Y 右側)
       const cStem = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.013, 0.078), logoMat);
       cStem.position.set(0.073, 0.0145, 0.190);
 
@@ -896,6 +815,10 @@
       robotRoot.add(torsoGroup);
     }
 
+    /**
+     * 建構單側 7-DoF 機械臂運動學鏈群組與 CAD 雙平行推拉四連桿結構
+     * @param {'left'|'right'} side - 'left' (+Y 側) 或 'right' (-Y 側)
+     */
     function buildArmHierarchy(side) {
       const sideSign = side === 'left' ? 1 : -1;
 
@@ -961,6 +884,7 @@
       });
       forearmTranslucentMaterials.push(forearmUpperWhiteMat, forearmMainWhiteMat);
 
+      // 肩部基座群組 {L0} / {R0}，位於 [0, sideSign * W/2, 0]，具 J1 軸線安裝偏角
       const shoulderBaseGroup = new THREE.Group();
       robotRoot.add(shoulderBaseGroup);
 
@@ -968,6 +892,7 @@
       shoulderBaseGroup.add(baseGizmo);
       gizmoGroups.push(baseGizmo);
 
+      // 1. 肩部 3-DoF：J1 (Y, 帶安裝偏角) -> J2 零位補償 -> J2 (X, 垂直為零點) -> J3 (Z)
       const j1Group = new THREE.Group();
       shoulderBaseGroup.add(j1Group);
 
@@ -998,6 +923,7 @@
       shoulderBall.castShadow = true;
       j2Group.add(shoulderBall);
 
+      // J2 正面銀色 6 孔圓盤法蘭 (位於 +X 前側)
       const j2FlangeDisc = new THREE.Mesh(
         new THREE.CylinderGeometry(0.022, 0.022, 0.009, 24),
         silverMetalMat
@@ -1020,6 +946,7 @@
       const j3Group = new THREE.Group();
       j2Group.add(j3Group);
 
+      // 大臂分段結構 (隨 L1 動態更新)
       const upperArmTopMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.029, 0.0285, 1, 24), whiteShellMat);
       upperArmTopMesh.rotation.x = Math.PI / 2;
       upperArmTopMesh.castShadow = true;
@@ -1034,6 +961,7 @@
 
       j3Group.add(upperArmTopMesh, j3BlackRingMesh, upperArmBottomMesh);
 
+      // 2. 肘部 1-DoF：J4 (位於 [0, 0, -L1]，繞 Y 軸)
       const j4Group = new THREE.Group();
       j3Group.add(j4Group);
 
@@ -1070,6 +998,7 @@
       j5BlackActuator.castShadow = true;
       j4Group.add(j5BlackActuator);
 
+      // 3. 前臂自轉：J5 (位於 [0, 0, -0.40*L2]，繞 Z 軸)
       const j5Group = new THREE.Group();
       j4Group.add(j5Group);
 
@@ -1088,6 +1017,7 @@
       innerCoreShaft.rotation.x = Math.PI / 2;
       j5Group.add(innerCoreShaft);
 
+      // 前臂背面 (-X) 綠色 2x6 排針 PCB 模組與白色連接排線
       const pcbGroup = new THREE.Group();
       const pcbBoard = new THREE.Mesh(
         new THREE.BoxGeometry(0.006, 0.017, 0.030),
@@ -1120,12 +1050,14 @@
       pcbGroup.add(whiteWireMesh);
       j5Group.add(pcbGroup);
 
+      // 外側 (sideSign * Y 面) 連桿護槽背板
       const sideMountPlate = new THREE.Mesh(
         new THREE.BoxGeometry(0.028, 0.0055, 1),
         whiteShellMat
       );
       j5Group.add(sideMountPlate);
 
+      // 4. 腕部 2-DoF：J6 (位於 [0, 0, -0.60*L2]，繞 Y 軸) -> J7 (繞 X 軸)
       const j6Group = new THREE.Group();
       j5Group.add(j6Group);
 
@@ -1171,6 +1103,7 @@
       j7SilverPin.rotation.z = Math.PI / 2;
       j7Group.add(j7SilverPin);
 
+      // 夾爪組件
       const gripperAssembly = new THREE.Group();
 
       const blackCollar = new THREE.Mesh(
@@ -1212,6 +1145,7 @@
       gripperAssembly.add(leftFinger, rightFinger);
       j7Group.add(gripperAssembly);
 
+      // 末端 TCP 節點
       const tcpGroup = new THREE.Group();
       j7Group.add(tcpGroup);
 
@@ -1219,7 +1153,9 @@
       tcpGroup.add(tcpGizmo);
       gizmoGroups.push(tcpGizmo);
 
-      // CAD 雙平行推拉四連桿結構
+      // ========================================================================
+      // 5. CAD 雙平行推拉四連桿結構 (Twin-Rod Push-Pull Parallelogram Linkage)
+      // ========================================================================
       const fourBarGroup = new THREE.Group();
       j5Group.add(fourBarGroup);
 
@@ -1229,6 +1165,7 @@
       const yRod = yBase + sideSign * 0.0068;
       const dualRodHalfSpacing = 0.0068;
 
+      // (a) 外圍黃色 U 型雙軌護框
       const uBezelTop = new THREE.Mesh(
         new THREE.BoxGeometry(0.033, 0.0048, 0.011),
         amberHousingMat
@@ -1249,6 +1186,7 @@
       uBezelBottomArc.rotation.z = Math.PI;
       fourBarGroup.add(uBezelTop, uBezelFront, uBezelRear, uBezelBottomArc);
 
+      // (b) 上端凹槽圓環座與周圍 6 顆安裝螺釘
       const upperSocketRim = new THREE.Mesh(
         new THREE.CylinderGeometry(0.0165, 0.0165, 0.004, 24),
         blackActuatorMat
@@ -1266,6 +1204,7 @@
         perimeterBolts.push({ mesh: bolt, ang });
       }
 
+      // (c) 上端藍灰色圓形金屬舵盤 (隨 q6 繞 Y 軸旋轉) + 4 顆螺釘
       const servoHorn = new THREE.Group();
       const hornDisc = new THREE.Mesh(
         new THREE.CylinderGeometry(0.013, 0.013, 0.0045, 24),
@@ -1283,6 +1222,7 @@
       }
       fourBarGroup.add(servoHorn);
 
+      // (d) 輔助函式：建立單根啞鈴形推拉連桿 (Dog-Bone Connecting Rod)
       function createDogBoneRod() {
         const rodRoot = new THREE.Group();
 
@@ -1380,6 +1320,7 @@
         alignDogBoneBetween(rearDogBone, pTopRear, pBotRear);
       };
 
+      // 註冊連桿幾何尺寸 (W, L1, L2, L3, J1_cant_deg) 動態更新回呼
       rebuildGeometryCallbacks.push(() => {
         const { W, L1, L2, L3, J1_cant_deg } = linkLengths;
 
@@ -1393,6 +1334,7 @@
         const badge = document.getElementById('j1-cant-badge');
         if (badge) badge.textContent = `J1 偏角: ±${J1_cant_deg}° (J2 垂直歸零)`;
 
+        // 大臂分段
         const h1 = 0.45 * L1;
         const h2 = 0.20 * L1;
         const h3 = 0.35 * L1;
@@ -1405,6 +1347,7 @@
         upperArmBottomMesh.scale.set(1, h3, 1);
         upperArmBottomMesh.position.z = -(h1 + h2 + 0.5 * h3);
 
+        // 肘關節 J4: [0, 0, -L1]
         j4Group.position.set(0, 0, -L1);
 
         const fUpperLen = 0.25 * L2;
@@ -1415,6 +1358,7 @@
         j5BlackActuator.scale.set(1, fActLen, 1);
         j5BlackActuator.position.z = -(fUpperLen + 0.5 * fActLen);
 
+        // J5: [0, 0, -0.40*L2]
         j5Group.position.set(0, 0, -0.40 * L2);
 
         const fMainLen = 0.60 * L2;
@@ -1429,8 +1373,10 @@
         sideMountPlate.scale.set(1, 1, 0.56 * L2);
         sideMountPlate.position.set(0, sideSign * 0.0245, -0.35 * L2);
 
+        // J6: [0, 0, -0.60*L2]
         j6Group.position.set(0, 0, -0.60 * L2);
 
+        // 夾爪與 TCP: [0, 0, -L3]
         gripperAssembly.scale.set(1, 1, L3 / 0.14);
         tcpGroup.position.set(0, 0, -L3);
       });
@@ -1452,6 +1398,9 @@
       };
     }
 
+    /**
+     * 建立雙臂 TCP 運動軌跡線 (左臂琥珀黃、右臂天青藍)
+     */
     function buildTrajectoryTrails() {
       ['left', 'right'].forEach((side) => {
         const t = trails[side];
@@ -1545,6 +1494,7 @@
         ? transY(sideSign * (W / 2))
         : [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
 
+      // J1 軸線帶安裝偏角 (±J1_cant_deg)，J2 具對稱零位補償偏角使 q1=0, q2=0 時雙臂垂直向下
       T = mat4Mul(T, rotX(sideSign * j1CantRad));
       T = mat4Mul(T, rotY(q1));
       T = mat4Mul(T, rotX(-sideSign * j1CantRad));
@@ -1580,9 +1530,270 @@
       return { roll: roll * deg, pitch: pitch * deg, yaw: yaw * deg };
     }
 
+    /**
+     * 純前端 JavaScript 7-DoF 幾何雅可比與阻尼最小二乘法 (DLS) 逆向運動學求解器
+     */
+    function computeArmFKAndJacobianJS(qVec, lengths, side, frameMode) {
+      const [q1, q2, q3, q4, q5, q6, q7] = qVec;
+      const { W, L1, L2, L3, J1_cant_deg } = lengths;
+      const sideSign = side === 'left' ? 1 : -1;
+      const j1CantRad = ((J1_cant_deg || 0) * Math.PI) / 180;
+
+      const rotX = (t) => {
+        const c = Math.cos(t), s = Math.sin(t);
+        return [[1, 0, 0, 0], [0, c, -s, 0], [0, s, c, 0], [0, 0, 0, 1]];
+      };
+      const rotY = (t) => {
+        const c = Math.cos(t), s = Math.sin(t);
+        return [[c, 0, s, 0], [0, 1, 0, 0], [-s, 0, c, 0], [0, 0, 0, 1]];
+      };
+      const rotZ = (t) => {
+        const c = Math.cos(t), s = Math.sin(t);
+        return [[c, -s, 0, 0], [s, c, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
+      };
+      const transY = (dy) => [[1, 0, 0, 0], [0, 1, 0, dy], [0, 0, 1, 0], [0, 0, 0, 1]];
+      const transZ = (dz) => [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, dz], [0, 0, 0, 1]];
+
+      let T = frameMode === 'torso'
+        ? transY(sideSign * (W / 2))
+        : [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
+
+      const steps = [
+        { pre: rotX(sideSign * j1CantRad), rot: rotY(q1), axis: [0, 1, 0] },
+        { pre: rotX(-sideSign * j1CantRad), rot: rotX(q2), axis: [1, 0, 0] },
+        { pre: null, rot: rotZ(q3), axis: [0, 0, 1] },
+        { pre: transZ(-L1), rot: rotY(q4), axis: [0, 1, 0] },
+        { pre: transZ(-L2), rot: rotZ(q5), axis: [0, 0, 1] },
+        { pre: null, rot: rotY(q6), axis: [0, 1, 0] },
+        { pre: null, rot: rotX(q7), axis: [1, 0, 0] },
+      ];
+
+      const axes = [];
+      const pivots = [];
+
+      for (let i = 0; i < 7; i++) {
+        const st = steps[i];
+        if (st.pre) T = mat4Mul(T, st.pre);
+        const [ax, ay, az] = st.axis;
+        axes.push([
+          T[0][0] * ax + T[0][1] * ay + T[0][2] * az,
+          T[1][0] * ax + T[1][1] * ay + T[1][2] * az,
+          T[2][0] * ax + T[2][1] * ay + T[2][2] * az,
+        ]);
+        pivots.push([T[0][3], T[1][3], T[2][3]]);
+        T = mat4Mul(T, st.rot);
+      }
+
+      const Tee = mat4Mul(T, transZ(-L3));
+      const px = Tee[0][3], py = Tee[1][3], pz = Tee[2][3];
+
+      const J = Array.from({ length: 6 }, () => new Array(7).fill(0));
+      for (let i = 0; i < 7; i++) {
+        const [wx, wy, wz] = axes[i];
+        const rxp = px - pivots[i][0];
+        const ryp = py - pivots[i][1];
+        const rzp = pz - pivots[i][2];
+        J[0][i] = wy * rzp - wz * ryp;
+        J[1][i] = wz * rxp - wx * rzp;
+        J[2][i] = wx * ryp - wy * rxp;
+        J[3][i] = wx;
+        J[4][i] = wy;
+        J[5][i] = wz;
+      }
+
+      return { Tee, J };
+    }
+
+    function rpyToRotMatrixJS(rx, ry, rz) {
+      const cx = Math.cos(rx), sx = Math.sin(rx);
+      const cy = Math.cos(ry), sy = Math.sin(ry);
+      const cz = Math.cos(rz), sz = Math.sin(rz);
+      return [
+        [cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx],
+        [sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx],
+        [-sy,     cy * sx,                cy * cx],
+      ];
+    }
+
+    function orientationErrorVecJS(RTarget, RCur) {
+      const RErr = [
+        [0, 0, 0],
+        [0, 0, 0],
+        [0, 0, 0],
+      ];
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+          RErr[i][j] = RTarget[i][0] * RCur[j][0] + RTarget[i][1] * RCur[j][1] + RTarget[i][2] * RCur[j][2];
+        }
+      }
+      const trace = RErr[0][0] + RErr[1][1] + RErr[2][2];
+      const cosTheta = Math.max(-1, Math.min(1, (trace - 1) * 0.5));
+      const theta = Math.acos(cosTheta);
+
+      const vx = RErr[2][1] - RErr[1][2];
+      const vy = RErr[0][2] - RErr[2][0];
+      const vz = RErr[1][0] - RErr[0][1];
+
+      if (theta < 1e-6) return [0.5 * vx, 0.5 * vy, 0.5 * vz];
+      if (Math.PI - theta > 1e-4) {
+        const scale = theta / (2 * Math.sin(theta));
+        return [scale * vx, scale * vy, scale * vz];
+      }
+
+      let ux = Math.sqrt(Math.max(0, (RErr[0][0] + 1) * 0.5));
+      let uy = Math.sqrt(Math.max(0, (RErr[1][1] + 1) * 0.5));
+      let uz = Math.sqrt(Math.max(0, (RErr[2][2] + 1) * 0.5));
+      if (ux >= uy && ux >= uz) {
+        uy = Math.sign(RErr[0][1] + RErr[1][0] || 1) * uy;
+        uz = Math.sign(RErr[0][2] + RErr[2][0] || 1) * uz;
+      } else if (uy >= ux && uy >= uz) {
+        ux = Math.sign(RErr[0][1] + RErr[1][0] || 1) * ux;
+        uz = Math.sign(RErr[1][2] + RErr[2][1] || 1) * uz;
+      } else {
+        ux = Math.sign(RErr[0][2] + RErr[2][0] || 1) * ux;
+        uy = Math.sign(RErr[1][2] + RErr[2][1] || 1) * uy;
+      }
+      const norm = Math.hypot(ux, uy, uz) || 1;
+      return [(theta * ux) / norm, (theta * uy) / norm, (theta * uz) / norm];
+    }
+
+    function solveLinear6x6JS(A, b) {
+      const n = 6;
+      const M = A.map((row, i) => [...row, b[i]]);
+      for (let col = 0; col < n; col++) {
+        let pivotRow = col;
+        for (let r = col + 1; r < n; r++) {
+          if (Math.abs(M[r][col]) > Math.abs(M[pivotRow][col])) pivotRow = r;
+        }
+        [M[col], M[pivotRow]] = [M[pivotRow], M[col]];
+        const piv = M[col][col];
+        if (Math.abs(piv) < 1e-12) continue;
+        const invPiv = 1 / piv;
+        for (let j = col; j <= n; j++) M[col][j] *= invPiv;
+        for (let r = 0; r < n; r++) {
+          if (r !== col && M[r][col] !== 0) {
+            const factor = M[r][col];
+            for (let j = col; j <= n; j++) M[r][j] -= factor * M[col][j];
+          }
+        }
+      }
+      return M.map((row) => row[n]);
+    }
+
+    function solveArmIKJS(targetXYZ, targetRpyRad, side, lengths, qInit, frameMode) {
+      const sideSign = side === 'left' ? 1 : -1;
+      const [tx, ty, tz] = targetXYZ;
+      const RTarget = rpyToRotMatrixJS(targetRpyRad[0], targetRpyRad[1], targetRpyRad[2]);
+
+      const qComfort = clampJointLimits(side, [-0.35, sideSign * 0.25, 0, -0.65, 0, 0, 0]);
+      const seeds = [
+        clampJointLimits(side, qInit),
+        [...qComfort],
+        clampJointLimits(side, [-1.1, sideSign * 0.35, 0, -1.05, 0, 0, 0]),
+        clampJointLimits(side, [-1.5, sideSign * 0.85, 0, -0.85, 0, 0, 0]),
+        clampJointLimits(side, [0, 0, 0, -0.35, 0, 0, 0]),
+      ];
+
+      const wPos = 1.0;
+      const wOri = 0.28;
+      const dampingSq = 0.015 * 0.015;
+      const nullGain = 0.06;
+
+      let bestQ = [...seeds[0]];
+      let bestCost = Infinity;
+      let bestPosErr = Infinity;
+      let bestOriErr = Infinity;
+
+      for (let sIdx = 0; sIdx < seeds.length; sIdx++) {
+        let q = [...seeds[sIdx]];
+        let posErr = Infinity;
+        let oriErr = Infinity;
+
+        for (let it = 0; it < 140; it++) {
+          const { Tee, J } = computeArmFKAndJacobianJS(q, lengths, side, frameMode);
+          const ex = tx - Tee[0][3];
+          const ey = ty - Tee[1][3];
+          const ez = tz - Tee[2][3];
+          posErr = Math.hypot(ex, ey, ez);
+
+          const RCur = [Tee[0].slice(0, 3), Tee[1].slice(0, 3), Tee[2].slice(0, 3)];
+          const ew = orientationErrorVecJS(RTarget, RCur);
+          oriErr = Math.hypot(ew[0], ew[1], ew[2]);
+
+          if (posErr < 1e-5 && oriErr < 1e-4) break;
+
+          const eVec = [wPos * ex, wPos * ey, wPos * ez, wOri * ew[0], wOri * ew[1], wOri * ew[2]];
+          const Jw = [
+            J[0].map((v) => wPos * v),
+            J[1].map((v) => wPos * v),
+            J[2].map((v) => wPos * v),
+            J[3].map((v) => wOri * v),
+            J[4].map((v) => wOri * v),
+            J[5].map((v) => wOri * v),
+          ];
+
+          const A = Array.from({ length: 6 }, () => new Array(6).fill(0));
+          for (let r = 0; r < 6; r++) {
+            for (let c = r; c < 6; c++) {
+              let sum = 0;
+              for (let k = 0; k < 7; k++) sum += Jw[r][k] * Jw[c][k];
+              if (r === c) sum += dampingSq;
+              A[r][c] = sum;
+              A[c][r] = sum;
+            }
+          }
+
+          const y = solveLinear6x6JS(A, eVec);
+          const dqTask = new Array(7).fill(0);
+          for (let j = 0; j < 7; j++) {
+            for (let r = 0; r < 6; r++) dqTask[j] += Jw[r][j] * y[r];
+          }
+
+          const gPost = q.map((val, j) => nullGain * (qComfort[j] - val));
+          const Jg = new Array(6).fill(0);
+          for (let r = 0; r < 6; r++) {
+            for (let j = 0; j < 7; j++) Jg[r] += Jw[r][j] * gPost[j];
+          }
+          const z = solveLinear6x6JS(A, Jg);
+          const dqNull = new Array(7).fill(0);
+          for (let j = 0; j < 7; j++) {
+            let corr = 0;
+            for (let r = 0; r < 6; r++) corr += Jw[r][j] * z[r];
+            dqNull[j] = gPost[j] - corr;
+          }
+
+          let dq = dqTask.map((v, j) => v + dqNull[j]);
+          const maxStep = Math.max(...dq.map((v) => Math.abs(v)));
+          if (maxStep > 0.25) {
+            const scale = 0.25 / maxStep;
+            dq = dq.map((v) => v * scale);
+          }
+
+          q = clampJointLimits(side, q.map((v, j) => v + dq[j]));
+        }
+
+        const cost = posErr + 0.15 * oriErr;
+        if (cost < bestCost) {
+          bestCost = cost;
+          bestQ = [...q];
+          bestPosErr = posErr;
+          bestOriErr = oriErr;
+        }
+        if (sIdx === 0 && bestPosErr < 5e-4 && bestOriErr < 5e-3) break;
+      }
+
+      return {
+        converged: bestPosErr < 2e-3 && bestOriErr < 2e-2,
+        posErrorM: bestPosErr,
+        oriErrorDeg: (bestOriErr * 180) / Math.PI,
+        qRad: bestQ,
+      };
+    }
+
     let latestMatrixPlainText = '';
 
-    function updateArmAndTelemetry(pushToServer = true) {
+    function updateArmAndTelemetry() {
+      // 1. 更新左臂與右臂的 3D 關節旋轉角與 CAD 雙平行四連桿
       const applyToRig = (rig, qVec) => {
         if (!rig) return;
         rig.j1Group.rotation.y = qVec[0];
@@ -1598,11 +1809,13 @@
       applyToRig(armRig.left, qLeft);
       applyToRig(armRig.right, qRight);
 
+      // 2. 計算全局 {Torso} 下的 3D 軌跡點
       const T_left_torso = computeExactArmFK(qLeft, linkLengths, 'left', 'torso');
       const T_right_torso = computeExactArmFK(qRight, linkLengths, 'right', 'torso');
       appendTrailPoint('left', T_left_torso[0][3], T_left_torso[1][3], T_left_torso[2][3]);
       appendTrailPoint('right', T_right_torso[0][3], T_right_torso[1][3], T_right_torso[2][3]);
 
+      // 3. 依所選遙測坐標系更新左右臂對比卡片
       const T_left = telemetryFrame === 'torso'
         ? T_left_torso
         : computeExactArmFK(qLeft, linkLengths, 'left', 'shoulder');
@@ -1626,6 +1839,7 @@
       document.getElementById('right-rpy-badge').textContent =
         `RPY: ${rpyR.roll.toFixed(0)}°, ${rpyR.pitch.toFixed(0)}°, ${rpyR.yaw.toFixed(0)}°`;
 
+      // 4. 更新 4x4 齊次變換矩陣表格
       const targetMatrix = matrixArm === 'left' ? T_left : T_right;
       const tbody = document.getElementById('matrix-table-body');
       tbody.innerHTML = '';
@@ -1653,10 +1867,6 @@
       });
 
       latestMatrixPlainText = plainLines.join('\n');
-
-      if (pushToServer) {
-        schedulePushToFlask();
-      }
     }
 
     /**
@@ -1672,6 +1882,7 @@
         const row = document.createElement('div');
         row.className = 'bg-slate-950/85 border border-slate-800/90 rounded-xl p-2.5 transition hover:border-slate-700';
         row.innerHTML = `
+          <!-- 關節標題與單軸雙側歸零 -->
           <div class="flex items-center justify-between text-xs mb-2">
             <span class="font-semibold text-slate-200 whitespace-nowrap">${joint.shortName}</span>
             <button onclick="resetJointPair(${idx})"
@@ -1680,7 +1891,9 @@
             </button>
           </div>
 
+          <!-- 左臂與右臂並排滑桿 -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <!-- 左臂控制欄 -->
             <div class="bg-slate-900/80 border border-amber-400/20 rounded-lg p-2 min-w-0">
               <div class="flex items-center justify-between gap-1 text-[11px] mb-1.5 whitespace-nowrap">
                 <div class="flex items-center gap-1 min-w-0">
@@ -1696,6 +1909,7 @@
               </div>
             </div>
 
+            <!-- 右臂控制欄 -->
             <div class="bg-slate-900/80 border border-sky-400/20 rounded-lg p-2 min-w-0">
               <div class="flex items-center justify-between gap-1 text-[11px] mb-1.5 whitespace-nowrap">
                 <div class="flex items-center gap-1 min-w-0">
@@ -1728,7 +1942,7 @@
             qRight[idx] = clampJointAngle('right', idx, qLeft[idx] * MIRROR_SIGNS[idx]);
           }
           syncAllSliders();
-          updateArmAndTelemetry(true);
+          updateArmAndTelemetry();
         });
 
         rightSlider.addEventListener('input', (e) => {
@@ -1742,7 +1956,7 @@
             qLeft[idx] = clampJointAngle('left', idx, qRight[idx] * MIRROR_SIGNS[idx]);
           }
           syncAllSliders();
-          updateArmAndTelemetry(true);
+          updateArmAndTelemetry();
         });
       });
     }
@@ -1895,7 +2109,7 @@
         btnS.className = 'px-2 py-0.5 rounded-md bg-purple-500/25 text-purple-200 font-medium transition';
         btnT.className = 'px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-200 font-medium transition';
       }
-      updateArmAndTelemetry(false);
+      updateArmAndTelemetry();
     }
 
     function setMatrixArm(side) {
@@ -1909,7 +2123,7 @@
         tabR.className = 'text-[11px] px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/40 font-mono font-semibold transition';
         tabL.className = 'text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-mono transition';
       }
-      updateArmAndTelemetry(false);
+      updateArmAndTelemetry();
     }
 
     function setCameraView(preset) {
@@ -1979,7 +2193,7 @@
       document.getElementById('ik-rz').value = rpy.yaw.toFixed(1);
     }
 
-    async function submitIkTargetPose() {
+    function submitIkTargetPose() {
       const side = document.getElementById('ik-side-select').value;
       const frame = document.getElementById('ik-frame-select').value;
       const x = parseFloat(document.getElementById('ik-x').value);
@@ -1994,59 +2208,27 @@
         return;
       }
 
-      stopAsyncDemo();
-      animLeft.active = false;
-      animRight.active = false;
+      const degToRad = (d) => (d * Math.PI) / 180;
+      const qInit = side === 'left' ? qLeft : qRight;
+      const res = solveArmIKJS(
+        [x, y, z],
+        [degToRad(rx), degToRad(ry), degToRad(rz)],
+        side,
+        linkLengths,
+        qInit,
+        frame
+      );
 
-      try {
-        const res = await fetch('/api/ik', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            side,
-            frame,
-            angle_unit: 'deg',
-            x,
-            y,
-            z,
-            rx,
-            ry,
-            rz,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok || data.status !== 'ok') {
-          showToast(`IK 失敗: ${data.message || '請求錯誤'}`);
-          return;
-        }
-
-        if (typeof data.version === 'number') {
-          serverStateVersion = data.version;
-          updateFlaskBadge(true, serverStateVersion);
-        }
-
-        isSyncingFromServer = true;
-        try {
-          if (Array.isArray(data.left_rad)) qLeft = clampJointLimits('left', data.left_rad);
-          if (Array.isArray(data.right_rad)) qRight = clampJointLimits('right', data.right_rad);
-          syncAllSliders();
-          updateArmAndTelemetry(false);
-        } finally {
-          isSyncingFromServer = false;
-        }
-
-        const ikInfo = data.ik_result && data.ik_result[side];
-        if (ikInfo) {
-          const mmErr = (ikInfo.pos_error_m * 1000).toFixed(2);
-          showToast(
-            `${side === 'left' ? '左臂' : '右臂'} IK ${ikInfo.converged ? '已收斂' : '已逼近'} · 位置誤差 ${mmErr}mm · 姿態誤差 ${ikInfo.ori_error_deg.toFixed(2)}°`
-          );
-        } else {
-          showToast('末端位姿 IK 已更新畫面');
-        }
-      } catch (err) {
-        showToast('無法連線至 Flask /api/ik 接口');
+      if (side === 'left') {
+        animateArmsTo(res.qRad, null, 650);
+      } else {
+        animateArmsTo(null, res.qRad, 650);
       }
+
+      const mmErr = (res.posErrorM * 1000).toFixed(2);
+      showToast(
+        `${side === 'left' ? '左臂' : '右臂'} IK ${res.converged ? '已收斂' : '已逼近'} · 位置誤差 ${mmErr}mm · 姿態誤差 ${res.oriErrorDeg.toFixed(2)}°`
+      );
     }
 
     function bindUIListeners() {
@@ -2058,7 +2240,7 @@
             linkLengths[key] = val;
             if (updateTorsoWidthCallback) updateTorsoWidthCallback();
             rebuildGeometryCallbacks.forEach((fn) => fn());
-            updateArmAndTelemetry(true);
+            updateArmAndTelemetry();
           }
         });
       });
@@ -2070,7 +2252,7 @@
           if (!isNaN(val) && val >= -45 && val <= 45) {
             linkLengths.J1_cant_deg = val;
             rebuildGeometryCallbacks.forEach((fn) => fn());
-            updateArmAndTelemetry(true);
+            updateArmAndTelemetry();
           }
         });
       }
@@ -2117,6 +2299,7 @@
 
       let updated = false;
 
+      // 1. 左臂獨立三次緩動插值
       if (animLeft.active) {
         const elapsed = now - animLeft.startTime;
         const t = Math.min(elapsed / animLeft.duration, 1.0);
@@ -2128,6 +2311,7 @@
         updated = true;
       }
 
+      // 2. 右臂獨立三次緩動插值
       if (animRight.active) {
         const elapsed = now - animRight.startTime;
         const t = Math.min(elapsed / animRight.duration, 1.0);
@@ -2139,6 +2323,7 @@
         updated = true;
       }
 
+      // 3. 雙臂異步連續演示 (嚴格遵循各關節活動範圍)
       if (asyncDemoActive) {
         const tSec = (now - asyncDemoStartTime) / 1000;
         const deg = (d) => (d * Math.PI) / 180;
@@ -2164,7 +2349,7 @@
 
       if (updated) {
         syncAllSliders();
-        updateArmAndTelemetry(true);
+        updateArmAndTelemetry();
       }
 
       controls.update();
@@ -2178,13 +2363,8 @@
       if (updateTorsoWidthCallback) updateTorsoWidthCallback();
       rebuildGeometryCallbacks.forEach((fn) => fn());
       syncAllSliders();
-      updateArmAndTelemetry(false);
-
-      // 初次載入從 Flask 全局變量同步狀態，並每 250ms 輪詢外部更新
+      updateArmAndTelemetry();
       fillIkFromCurrentPose();
-      pollFlaskServerState(true);
-      setInterval(() => pollFlaskServerState(false), 250);
-
       requestAnimationFrame(animate);
     };
   </script>
