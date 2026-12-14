@@ -87,7 +87,7 @@
 <body class="bg-slate-950 text-slate-100 font-sans antialiased overflow-x-hidden selection:bg-sky-500/30 selection:text-sky-200">
   <!-- 主版面：左側 3D 畫布 + 右側雙臂獨立控制與運動學面板 -->
   <div class="flex flex-col lg:flex-row min-h-screen lg:h-screen lg:overflow-hidden">
-
+    
     <!-- 左側：3D 視口區域 -->
     <div class="relative w-full lg:w-[58%] xl:w-[62%] h-[56vh] sm:h-[62vh] lg:h-full bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-800 flex-shrink-0">
       <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
@@ -166,7 +166,7 @@
 
     <!-- 右側：雙臂獨立控制與運動學遙測側邊欄 -->
     <div class="w-full lg:w-[42%] xl:w-[38%] lg:h-full lg:overflow-y-auto bg-slate-950 p-4 sm:p-5 flex flex-col gap-4">
-
+      
       <!-- 1. 雙臂動作模式與快速同步/互換工具 -->
       <section class="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 shadow-lg">
         <div class="flex items-center justify-between mb-3">
@@ -319,12 +319,19 @@
 
       <!-- 3. 雙臂並排獨立關節滑桿控制 (左臂 qL1~qL7 | 右臂 qR1~qR7) -->
       <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
-        <div class="flex items-center justify-between mb-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
             <span class="w-1.5 h-4 bg-amber-400 rounded-full"></span>
             雙臂並排獨立關節控制 (7-DoF × 2)
           </h2>
           <div class="flex items-center gap-1.5">
+            <select id="joint-step-select" onchange="updateSlidersStepResolution()" title="選擇上下微調按鍵的單次步進角度"
+              class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-0.5 text-[11px] font-mono text-slate-200 focus:outline-none focus:border-sky-500">
+              <option value="0.1">步進 0.1°</option>
+              <option value="0.5">步進 0.5°</option>
+              <option value="1" selected>步進 1.0°</option>
+              <option value="5">步進 5.0°</option>
+            </select>
             <button onclick="resetSingleArm('left')" class="text-[11px] px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/40 transition">
               左臂歸零
             </button>
@@ -532,6 +539,7 @@
       targetQ: [...qLeft],
       startTime: 0,
       duration: 650,
+      pushToServer: true,
     };
     let animRight = {
       active: false,
@@ -539,6 +547,7 @@
       targetQ: [...qRight],
       startTime: 0,
       duration: 650,
+      pushToServer: true,
     };
 
     // 雙臂異步連續演示狀態
@@ -633,39 +642,51 @@
 
         if (initialLoad || data.version > serverStateVersion) {
           serverStateVersion = data.version;
-          isSyncingFromServer = true;
-          try {
-            if (Array.isArray(data.left_rad) && data.left_rad.length === 7) {
-              qLeft = clampJointLimits('left', data.left_rad);
-            }
-            if (Array.isArray(data.right_rad) && data.right_rad.length === 7) {
-              qRight = clampJointLimits('right', data.right_rad);
-            }
-            if (data.link_lengths) {
-              let dimsChanged = false;
-              ['W', 'L1', 'L2', 'L3'].forEach((k) => {
-                if (typeof data.link_lengths[k] === 'number' && data.link_lengths[k] !== linkLengths[k]) {
-                  linkLengths[k] = data.link_lengths[k];
-                  const inp = document.getElementById(`input-${k}`);
-                  if (inp) inp.value = linkLengths[k].toFixed(2);
-                  dimsChanged = true;
-                }
-              });
-              if (typeof data.link_lengths.J1_cant_deg === 'number' && data.link_lengths.J1_cant_deg !== linkLengths.J1_cant_deg) {
-                linkLengths.J1_cant_deg = data.link_lengths.J1_cant_deg;
-                const inpCant = document.getElementById('input-J1-cant');
-                if (inpCant) inpCant.value = linkLengths.J1_cant_deg.toFixed(0);
+          const useSmooth = !initialLoad && Boolean(data.smooth_transition);
+          const transDuration = typeof data.transition_duration_ms === 'number' && data.transition_duration_ms > 0
+            ? data.transition_duration_ms
+            : 650;
+
+          if (data.link_lengths) {
+            let dimsChanged = false;
+            ['W', 'L1', 'L2', 'L3'].forEach((k) => {
+              if (typeof data.link_lengths[k] === 'number' && data.link_lengths[k] !== linkLengths[k]) {
+                linkLengths[k] = data.link_lengths[k];
+                const inp = document.getElementById(`input-${k}`);
+                if (inp) inp.value = linkLengths[k].toFixed(2);
                 dimsChanged = true;
               }
-              if (dimsChanged) {
-                if (updateTorsoWidthCallback) updateTorsoWidthCallback();
-                rebuildGeometryCallbacks.forEach((fn) => fn());
-              }
+            });
+            if (typeof data.link_lengths.J1_cant_deg === 'number' && data.link_lengths.J1_cant_deg !== linkLengths.J1_cant_deg) {
+              linkLengths.J1_cant_deg = data.link_lengths.J1_cant_deg;
+              const inpCant = document.getElementById('input-J1-cant');
+              if (inpCant) inpCant.value = linkLengths.J1_cant_deg.toFixed(0);
+              dimsChanged = true;
             }
-            syncAllSliders();
-            updateArmAndTelemetry(false);
-          } finally {
-            isSyncingFromServer = false;
+            if (dimsChanged) {
+              if (updateTorsoWidthCallback) updateTorsoWidthCallback();
+              rebuildGeometryCallbacks.forEach((fn) => fn());
+            }
+          }
+
+          if (useSmooth) {
+            const nextL = Array.isArray(data.left_rad) && data.left_rad.length === 7 ? data.left_rad : null;
+            const nextR = Array.isArray(data.right_rad) && data.right_rad.length === 7 ? data.right_rad : null;
+            animateArmsTo(nextL, nextR, transDuration, false);
+          } else {
+            isSyncingFromServer = true;
+            try {
+              if (Array.isArray(data.left_rad) && data.left_rad.length === 7) {
+                qLeft = clampJointLimits('left', data.left_rad);
+              }
+              if (Array.isArray(data.right_rad) && data.right_rad.length === 7) {
+                qRight = clampJointLimits('right', data.right_rad);
+              }
+              syncAllSliders();
+              updateArmAndTelemetry(false);
+            } finally {
+              isSyncingFromServer = false;
+            }
           }
         }
       } catch (err) {
@@ -2011,6 +2032,83 @@
      * 4. 雙臂並排滑桿建構、控制模式切換與非對稱動作編排
      * ============================================================================
      */
+    function getJointStepDeg() {
+      const sel = document.getElementById('joint-step-select');
+      const val = sel ? parseFloat(sel.value) : 1.0;
+      return Number.isFinite(val) && val > 0 ? val : 1.0;
+    }
+
+    function updateSlidersStepResolution() {
+      const stepVal = getJointStepDeg();
+      for (let i = 0; i < 7; i++) {
+        const slL = document.getElementById(`left-slider-${i}`);
+        const slR = document.getElementById(`right-slider-${i}`);
+        if (slL) slL.step = String(stepVal);
+        if (slR) slR.step = String(stepVal);
+      }
+    }
+
+    function stepSingleJoint(side, idx, direction, customStepDeg = null) {
+      stopAsyncDemo();
+      const stepDeg = customStepDeg !== null ? customStepDeg : getJointStepDeg();
+      const deltaRad = (direction * stepDeg * Math.PI) / 180;
+
+      if (side === 'left') {
+        animLeft.active = false;
+        qLeft[idx] = clampJointAngle('left', idx, qLeft[idx] + deltaRad);
+        if (controlMode === 'mirror') {
+          animRight.active = false;
+          qRight[idx] = clampJointAngle('right', idx, qLeft[idx] * MIRROR_SIGNS[idx]);
+        }
+      } else {
+        animRight.active = false;
+        qRight[idx] = clampJointAngle('right', idx, qRight[idx] + deltaRad);
+        if (controlMode === 'mirror') {
+          animLeft.active = false;
+          qLeft[idx] = clampJointAngle('left', idx, qRight[idx] * MIRROR_SIGNS[idx]);
+        }
+      }
+
+      syncAllSliders();
+      updateArmAndTelemetry(true);
+    }
+
+    function attachStepperRepeat(btnEl, side, idx, direction) {
+      if (!btnEl) return;
+      let holdDelayTimer = null;
+      let holdRepeatTimer = null;
+
+      const clearTimers = () => {
+        if (holdDelayTimer) {
+          clearTimeout(holdDelayTimer);
+          holdDelayTimer = null;
+        }
+        if (holdRepeatTimer) {
+          clearInterval(holdRepeatTimer);
+          holdRepeatTimer = null;
+        }
+      };
+
+      btnEl.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        const mult = e.shiftKey ? 5 : e.altKey ? 0.2 : 1;
+        const step = getJointStepDeg() * mult;
+        stepSingleJoint(side, idx, direction, step);
+
+        clearTimers();
+        holdDelayTimer = setTimeout(() => {
+          holdRepeatTimer = setInterval(() => {
+            stepSingleJoint(side, idx, direction, step);
+          }, 65);
+        }, 320);
+      });
+
+      ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((evt) => {
+        btnEl.addEventListener(evt, clearTimers);
+      });
+    }
+
     function buildDualJointSliders() {
       const container = document.getElementById('dual-joint-sliders-container');
       container.innerHTML = '';
@@ -2028,20 +2126,32 @@
             </button>
           </div>
 
-          <!-- 左臂與右臂並排滑桿 -->
+          <!-- 左臂與右臂並排滑桿與上下增減鍵 -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <!-- 左臂控制欄 -->
             <div class="bg-slate-900/80 border border-amber-400/20 rounded-lg p-2 min-w-0">
               <div class="flex items-center justify-between gap-1 text-[11px] mb-1.5 whitespace-nowrap">
                 <div class="flex items-center gap-1 min-w-0">
                   <span class="font-mono font-bold text-amber-300 shrink-0">qL${idx + 1}</span>
-                  <span class="font-mono text-[10px] text-slate-500 tabular-nums">[${joint.leftMin}°,${joint.leftMax}°]</span>
+                  <span class="font-mono text-[9px] text-slate-500 tabular-nums">[${joint.leftMin}°,${joint.leftMax}°]</span>
                 </div>
-                <span id="left-val-${idx}" class="font-mono text-amber-200 tabular-nums shrink-0">0.0° (0.00)</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span id="left-val-${idx}" class="font-mono text-amber-200 tabular-nums">0.0° (0.00)</span>
+                  <div class="inline-flex flex-col w-5 rounded overflow-hidden border border-amber-400/40 bg-slate-950 shrink-0">
+                    <button id="left-inc-${idx}" type="button" title="增加角度 (+)" aria-label="增加左臂 J${idx + 1} 角度"
+                      class="h-3.5 flex items-center justify-center text-amber-300 hover:bg-amber-500/30 active:bg-amber-500/50 border-b border-amber-400/25 transition select-none">
+                      <svg class="w-2.5 h-2.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2.5 7.5 6 4 9.5 7.5"/></svg>
+                    </button>
+                    <button id="left-dec-${idx}" type="button" title="減少角度 (-)" aria-label="減少左臂 J${idx + 1} 角度"
+                      class="h-3.5 flex items-center justify-center text-amber-300 hover:bg-amber-500/30 active:bg-amber-500/50 transition select-none">
+                      <svg class="w-2.5 h-2.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2.5 4.5 6 8 9.5 4.5"/></svg>
+                    </button>
+                  </div>
+                </div>
               </div>
               <div class="flex items-center gap-1.5">
                 <span class="text-[9px] font-mono text-slate-500 w-8 text-right tabular-nums shrink-0">${joint.leftMin}°</span>
-                <input id="left-slider-${idx}" type="range" min="${joint.leftMin}" max="${joint.leftMax}" step="0.5" value="0" class="flex-1 min-w-0 slider-left" />
+                <input id="left-slider-${idx}" type="range" min="${joint.leftMin}" max="${joint.leftMax}" step="1" value="0" class="flex-1 min-w-0 slider-left" />
                 <span class="text-[9px] font-mono text-slate-500 w-8 tabular-nums shrink-0">${joint.leftMax}°</span>
               </div>
             </div>
@@ -2051,13 +2161,25 @@
               <div class="flex items-center justify-between gap-1 text-[11px] mb-1.5 whitespace-nowrap">
                 <div class="flex items-center gap-1 min-w-0">
                   <span class="font-mono font-bold text-sky-300 shrink-0">qR${idx + 1}</span>
-                  <span class="font-mono text-[10px] text-slate-500 tabular-nums">[${joint.rightMin}°,${joint.rightMax}°]</span>
+                  <span class="font-mono text-[9px] text-slate-500 tabular-nums">[${joint.rightMin}°,${joint.rightMax}°]</span>
                 </div>
-                <span id="right-val-${idx}" class="font-mono text-sky-200 tabular-nums shrink-0">0.0° (0.00)</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span id="right-val-${idx}" class="font-mono text-sky-200 tabular-nums">0.0° (0.00)</span>
+                  <div class="inline-flex flex-col w-5 rounded overflow-hidden border border-sky-400/40 bg-slate-950 shrink-0">
+                    <button id="right-inc-${idx}" type="button" title="增加角度 (+)" aria-label="增加右臂 J${idx + 1} 角度"
+                      class="h-3.5 flex items-center justify-center text-sky-300 hover:bg-sky-500/30 active:bg-sky-500/50 border-b border-sky-400/25 transition select-none">
+                      <svg class="w-2.5 h-2.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2.5 7.5 6 4 9.5 7.5"/></svg>
+                    </button>
+                    <button id="right-dec-${idx}" type="button" title="減少角度 (-)" aria-label="減少右臂 J${idx + 1} 角度"
+                      class="h-3.5 flex items-center justify-center text-sky-300 hover:bg-sky-500/30 active:bg-sky-500/50 transition select-none">
+                      <svg class="w-2.5 h-2.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2.5 4.5 6 8 9.5 4.5"/></svg>
+                    </button>
+                  </div>
+                </div>
               </div>
               <div class="flex items-center gap-1.5">
                 <span class="text-[9px] font-mono text-slate-500 w-8 text-right tabular-nums shrink-0">${joint.rightMin}°</span>
-                <input id="right-slider-${idx}" type="range" min="${joint.rightMin}" max="${joint.rightMax}" step="0.5" value="0" class="flex-1 min-w-0 slider-right" />
+                <input id="right-slider-${idx}" type="range" min="${joint.rightMin}" max="${joint.rightMax}" step="1" value="0" class="flex-1 min-w-0 slider-right" />
                 <span class="text-[9px] font-mono text-slate-500 w-8 tabular-nums shrink-0">${joint.rightMax}°</span>
               </div>
             </div>
@@ -2067,6 +2189,11 @@
 
         const leftSlider = row.querySelector(`#left-slider-${idx}`);
         const rightSlider = row.querySelector(`#right-slider-${idx}`);
+
+        attachStepperRepeat(row.querySelector(`#left-inc-${idx}`), 'left', idx, 1);
+        attachStepperRepeat(row.querySelector(`#left-dec-${idx}`), 'left', idx, -1);
+        attachStepperRepeat(row.querySelector(`#right-inc-${idx}`), 'right', idx, 1);
+        attachStepperRepeat(row.querySelector(`#right-dec-${idx}`), 'right', idx, -1);
 
         leftSlider.addEventListener('input', (e) => {
           stopAsyncDemo();
@@ -2134,13 +2261,14 @@
       }
     }
 
-    function animateArmsTo(targetL, targetR, duration = 650) {
+    function animateArmsTo(targetL, targetR, duration = 650, pushToServer = true) {
       stopAsyncDemo();
       if (targetL) {
         animLeft.startQ = [...qLeft];
         animLeft.targetQ = clampJointLimits('left', targetL);
         animLeft.startTime = performance.now();
         animLeft.duration = duration;
+        animLeft.pushToServer = pushToServer;
         animLeft.active = true;
       }
       if (targetR) {
@@ -2148,6 +2276,7 @@
         animRight.targetQ = clampJointLimits('right', targetR);
         animRight.startTime = performance.now();
         animRight.duration = duration;
+        animRight.pushToServer = pushToServer;
         animRight.active = true;
       }
     }
@@ -2394,15 +2523,9 @@
             updateFlaskBadge(true, serverStateVersion);
           }
 
-          isSyncingFromServer = true;
-          try {
-            if (Array.isArray(data.left_rad)) qLeft = clampJointLimits('left', data.left_rad);
-            if (Array.isArray(data.right_rad)) qRight = clampJointLimits('right', data.right_rad);
-            syncAllSliders();
-            updateArmAndTelemetry(false);
-          } finally {
-            isSyncingFromServer = false;
-          }
+          const targetL = side === 'left' && Array.isArray(data.left_rad) ? data.left_rad : null;
+          const targetR = side === 'right' && Array.isArray(data.right_rad) ? data.right_rad : null;
+          animateArmsTo(targetL, targetR, 650, false);
 
           const ikInfo = data.ik_result && data.ik_result[side];
           if (ikInfo) {
@@ -2510,6 +2633,7 @@
       requestAnimationFrame(animate);
 
       let updated = false;
+      let shouldPushToServer = false;
 
       // 1. 左臂獨立三次緩動插值
       if (animLeft.active) {
@@ -2521,6 +2645,7 @@
         }
         if (t >= 1.0) animLeft.active = false;
         updated = true;
+        if (animLeft.pushToServer) shouldPushToServer = true;
       }
 
       // 2. 右臂獨立三次緩動插值
@@ -2533,6 +2658,7 @@
         }
         if (t >= 1.0) animRight.active = false;
         updated = true;
+        if (animRight.pushToServer) shouldPushToServer = true;
       }
 
       // 3. 雙臂異步連續演示 (嚴格遵循各關節活動範圍)
@@ -2557,11 +2683,12 @@
         qRight[6] = clampJointAngle('right', 6, deg(-20 * Math.sin(tSec * 1.7)));
 
         updated = true;
+        shouldPushToServer = true;
       }
 
       if (updated) {
         syncAllSliders();
-        updateArmAndTelemetry(true);
+        updateArmAndTelemetry(shouldPushToServer);
       }
 
       controls.update();
