@@ -1,0 +1,1806 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>雙臂 7-DoF 機械臂活動範圍 (Workspace) JSON 可視化分析器</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter, JetBrains Mono & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <!-- Three.js & OrbitControls (r128) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    input[type='range'] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type='range']::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 9999px;
+      background: #334155;
+    }
+    input[type='range']::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      background-color: #38bdf8;
+      height: 15px;
+      width: 15px;
+      border-radius: 50%;
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased overflow-x-hidden selection:bg-sky-500/30 selection:text-sky-200">
+  <!-- 全域拖放 JSON 遮罩提示 -->
+  <div id="drop-overlay" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md border-2 border-dashed border-sky-400 z-50 hidden flex-col items-center justify-center pointer-events-none">
+    <div class="bg-slate-900 border border-sky-400/50 rounded-2xl px-8 py-6 text-center shadow-2xl">
+      <div class="text-sky-400 text-2xl font-bold mb-2">放開以載入 workspace_report.json</div>
+      <p class="text-xs text-slate-400">自動解析左右臂可達空間體積、Z 切面包絡、六向極限與可控 IK 點雲</p>
+    </div>
+  </div>
+
+  <!-- 主版面結構 -->
+  <div class="flex flex-col lg:flex-row min-h-screen lg:h-screen lg:overflow-hidden">
+    
+    <!-- 左側：3D 互動畫布 + 工程三視圖投影 + Z 切面剖析 -->
+    <div class="relative w-full lg:w-[60%] xl:w-[64%] h-[62vh] sm:h-[68vh] lg:h-full bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col flex-shrink-0">
+      
+      <!-- 頂部導覽與 JSON 檔案控制列 -->
+      <header class="bg-slate-950/90 border-b border-slate-800 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 z-20">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#facc15]"></span>
+          <div>
+            <h1 class="text-xs sm:text-sm font-bold tracking-wide text-slate-100">
+              雙臂 7-DoF 機械臂活動範圍 JSON 可視化分析器
+            </h1>
+            <p id="dataset-subtitle" class="text-[10px] sm:text-[11px] font-mono text-slate-400">
+              已載入內建測定報告 · W=0.18m, L1=0.20m, L2=0.20m, L3=0.16m, J1=±10°
+            </p>
+          </div>
+        </div>
+
+        <!-- 視圖分頁切換 + JSON 匯入按鈕 -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div class="flex bg-slate-900 border border-slate-800 rounded-xl p-0.5 text-[11px]">
+            <button id="tab-view-3d" onclick="switchMainView('3d')"
+              class="px-2.5 py-1 rounded-lg bg-sky-600 text-white font-semibold transition">
+              3D 空間包絡
+            </button>
+            <button id="tab-view-2d" onclick="switchMainView('2d')"
+              class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-100 font-medium transition">
+              工程三視圖投影
+            </button>
+            <button id="tab-view-slice" onclick="switchMainView('slice')"
+              class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-100 font-medium transition">
+              Z 切面與關節限位
+            </button>
+          </div>
+
+          <label class="cursor-pointer px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 text-[11px] font-semibold transition flex items-center gap-1.5">
+            <span>匯入 JSON</span>
+            <input id="json-file-input" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </header>
+
+      <!-- 視圖容器區域 -->
+      <div class="relative flex-1 w-full h-full overflow-hidden">
+        
+        <!-- 視圖 1：Three.js 3D 空間可視化 -->
+        <div id="view-3d-wrapper" class="w-full h-full relative">
+          <div id="three-canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+          <!-- 左上角 3D 視角快捷鍵 -->
+          <div class="absolute top-3 left-3 flex flex-wrap gap-1.5 z-10">
+            <button onclick="setCameraPreset('perspective')" class="px-2.5 py-1 text-[11px] font-medium rounded-lg bg-slate-900/85 hover:bg-slate-800 text-slate-200 border border-slate-700/80 backdrop-blur-md transition">
+              3D 透視
+            </button>
+            <button onclick="setCameraPreset('top')" class="px-2.5 py-1 text-[11px] font-medium rounded-lg bg-slate-900/85 hover:bg-slate-800 text-slate-200 border border-slate-700/80 backdrop-blur-md transition">
+              XY 俯視
+            </button>
+            <button onclick="setCameraPreset('side')" class="px-2.5 py-1 text-[11px] font-medium rounded-lg bg-slate-900/85 hover:bg-slate-800 text-slate-200 border border-slate-700/80 backdrop-blur-md transition">
+              XZ 側視
+            </button>
+            <button onclick="setCameraPreset('front')" class="px-2.5 py-1 text-[11px] font-medium rounded-lg bg-slate-900/85 hover:bg-slate-800 text-slate-200 border border-slate-700/80 backdrop-blur-md transition">
+              YZ 正視
+            </button>
+          </div>
+
+          <!-- 右上角 3D 圖層開關面板 -->
+          <div class="absolute top-3 right-3 bg-slate-900/88 backdrop-blur-md border border-slate-700/80 rounded-xl p-3 text-[11px] shadow-xl flex flex-col gap-1.5 z-10 max-w-[235px]">
+            <div class="font-bold text-slate-300 border-b border-slate-800 pb-1 mb-0.5 flex items-center justify-between">
+              <span>空間圖層顯示控制</span>
+              <span class="text-[10px] font-mono text-slate-500">ROS Z-Up</span>
+            </div>
+            <label class="flex items-center gap-2 cursor-pointer text-slate-200 hover:text-white">
+              <input id="layer-hull" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-amber-400 focus:ring-0" />
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400/70 inline-block"></span>
+              <span>可達外包絡殼層 (Z-Slices)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-slate-200 hover:text-white">
+              <input id="layer-ik-pos" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-emerald-400 focus:ring-0" />
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>
+              <span>自由姿態 IK 點雲 (3-DoF)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-slate-200 hover:text-white">
+              <input id="layer-ik-fwd" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-amber-400 focus:ring-0" />
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+              <span>水平前向抓取 (0,-90°,0)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-slate-200 hover:text-white">
+              <input id="layer-ik-dwn" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-sky-400 focus:ring-0" />
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>
+              <span>垂直向下抓取 (0,0°,0)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-slate-200 hover:text-white">
+              <input id="layer-sweetspot" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-purple-400 focus:ring-0" />
+              <span class="w-2.5 h-2.5 rounded-sm border border-purple-400 bg-purple-400/20 inline-block"></span>
+              <span>黃金高靈巧作業區包絡盒</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer text-slate-200 hover:text-white">
+              <input id="layer-extremes" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-rose-400 focus:ring-0" />
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block"></span>
+              <span>六向極限邊界標記點</span>
+            </label>
+          </div>
+
+          <!-- 左下角 3D 懸停/點擊點位檢測浮動卡片 -->
+          <div id="point-inspector-hud" class="absolute bottom-3 left-3 bg-slate-950/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-[11px] font-mono shadow-xl z-10 max-w-md">
+            <div class="flex items-center justify-between gap-4 mb-1">
+              <span class="font-sans font-bold text-sky-300">空間點位探測器 (點擊任意 IK 點預覽姿態)</span>
+              <span id="hud-mode-tag" class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">待機中</span>
+            </div>
+            <div id="hud-coords-text" class="text-slate-300">
+              移動滑鼠至 3D 點雲或點擊右側「六向極限邊界」檢視座標與關節角
+            </div>
+          </div>
+        </div>
+
+        <!-- 視圖 2：工程三視圖正交投影 (Top X-Y / Side X-Z / Front Y-Z) -->
+        <div id="view-2d-wrapper" class="w-full h-full hidden flex-col bg-slate-900 p-3 sm:p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="font-bold text-slate-200">三視圖可控範圍正交投影 (單位: m)</span>
+              <span class="flex items-center gap-1.5 text-[11px] text-slate-400">
+                <span class="w-2.5 h-2.5 rounded-full bg-slate-400/50 inline-block"></span>可達包絡 (Z-Slices)
+              </span>
+              <span class="flex items-center gap-1.5 text-[11px] text-emerald-300">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span>自由姿態 IK
+              </span>
+              <span class="flex items-center gap-1.5 text-[11px] text-sky-300">
+                <span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>向下抓取 (0,0,0)
+              </span>
+              <span class="flex items-center gap-1.5 text-[11px] text-amber-300">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>前向抓取 (0,-90°,0)
+              </span>
+            </div>
+            <span id="ortho-cursor-readout" class="font-mono text-[11px] text-sky-300 bg-slate-950 border border-slate-800 px-2.5 py-1 rounded-lg">
+              游標座標: --
+            </span>
+          </div>
+          <div class="flex-1 w-full bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden relative">
+            <canvas id="ortho-canvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <!-- 視圖 3：Z 高度切面水平作業半徑與 7-DoF 關節物理限位圖 -->
+        <div id="view-slice-wrapper" class="w-full h-full hidden overflow-y-auto p-4 sm:p-5 bg-slate-900">
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <!-- Z 高度水平切面互動檢視器 -->
+            <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 flex flex-col">
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300">Z 高度切面水平作業包絡 (XY 平面環帶)</h3>
+                <span id="z-slice-label" class="font-mono text-xs bg-amber-500/20 text-amber-300 border border-amber-400/40 px-2.5 py-0.5 rounded-lg">
+                  Z = 0.00 m
+                </span>
+              </div>
+              <div class="flex items-center gap-3 mb-3">
+                <span class="text-[11px] font-mono text-slate-400">-0.50m</span>
+                <input id="z-slice-slider" type="range" min="0" max="10" step="1" value="5" class="flex-1" />
+                <span class="text-[11px] font-mono text-slate-400">+0.50m</span>
+              </div>
+              <div class="w-full aspect-square max-h-[340px] mx-auto bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden">
+                <canvas id="z-slice-canvas" class="w-full h-full block"></canvas>
+              </div>
+              <div id="z-slice-metrics" class="grid grid-cols-3 gap-2 mt-3 font-mono text-xs text-center">
+                <div class="bg-slate-900 rounded-xl p-2 border border-slate-800">
+                  <span class="text-[10px] text-slate-400 block">X 前後範圍</span>
+                  <span id="slice-x-range" class="text-slate-100 font-semibold">[-0.560, +0.560]</span>
+                </div>
+                <div class="bg-slate-900 rounded-xl p-2 border border-slate-800">
+                  <span class="text-[10px] text-slate-400 block">Y 左右範圍</span>
+                  <span id="slice-y-range" class="text-slate-100 font-semibold">[-0.334, +0.650]</span>
+                </div>
+                <div class="bg-slate-900 rounded-xl p-2 border border-slate-800">
+                  <span class="text-[10px] text-slate-400 block">肩心水平半徑 R_xy</span>
+                  <span id="slice-r-range" class="text-amber-300 font-semibold">0.144 ~ 0.560 m</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 7-DoF 物理關節活動範圍限位視覺化 -->
+            <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
+              <div>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-sky-300 mb-1">7-DoF 物理關節活動範圍限位 (joint_limits_deg)</h3>
+                <p class="text-[11px] text-slate-400 mb-3">決定工作空間形狀與前後/左右非對稱包絡的物理限位約束</p>
+                <div id="joint-limits-bars" class="flex flex-col gap-2.5"></div>
+              </div>
+              <div class="mt-4 pt-3 border-t border-slate-800 text-[11px] text-slate-400 leading-relaxed">
+                <span class="text-amber-300 font-semibold">幾何特徵解析：</span>
+                由於 J1 肩俯仰活動範圍為 <span class="font-mono text-slate-200">[-180°, +45°]</span>（前舉過頂達 180°、後伸限於 45°），因此正前方 (+X) 與過頂 (+Z) 區域具備高靈巧度且可控點雲密集；而正後方 (-X) 僅能透過肩外展過頂實現單一伸展包絡，無法維持水平前向姿態。
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 右側：數據儀表板、可控性對比與六向極限邊界互動面板 -->
+    <div class="w-full lg:w-[40%] xl:w-[36%] lg:h-full lg:overflow-y-auto bg-slate-950 p-4 sm:p-5 flex flex-col gap-4">
+      
+      <!-- 1. 手臂選擇器與 Flask 伺服器連動開關 -->
+      <section class="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 shadow-lg">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+            <span class="w-1.5 h-4 bg-sky-400 rounded-full"></span>
+            分析對象與伺服器連動
+          </h2>
+          <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
+            <input id="toggle-flask-push" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-emerald-400 focus:ring-0" />
+            <span>同步推送至 Flask 3D (5000)</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 p-1 bg-slate-950 rounded-xl border border-slate-800">
+          <button id="btn-arm-left" onclick="selectActiveArm('left')"
+            class="py-2 px-2 rounded-lg text-xs font-semibold transition bg-amber-500/20 text-amber-300 border border-amber-400/50">
+            左臂 Left (+Y)
+          </button>
+          <button id="btn-arm-right" onclick="selectActiveArm('right')"
+            class="py-2 px-2 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-slate-200 border border-transparent">
+            右臂 Right (-Y)
+          </button>
+          <button id="btn-arm-both" onclick="selectActiveArm('both')"
+            class="py-2 px-2 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-slate-200 border border-transparent">
+            雙臂疊加對比
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. 核心活動範圍與可控性指標 (KPI Grid) -->
+      <section class="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 shadow-lg">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2 mb-3">
+          <span class="w-1.5 h-4 bg-amber-400 rounded-full"></span>
+          活動範圍與可控體積量化總覽
+        </h2>
+        <div class="grid grid-cols-2 gap-2.5 font-mono">
+          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+            <span class="text-[10px] font-sans text-slate-400 block">可達總體積 (Reachable)</span>
+            <span id="kpi-reach-vol" class="text-lg font-bold text-amber-300">612.50 L</span>
+            <span id="kpi-radial-range" class="text-[10px] text-slate-500 block mt-0.5">徑向: 0.145 ~ 0.560 m</span>
+          </div>
+          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+            <span class="text-[10px] font-sans text-slate-400 block">自由姿態可控體積 (3-DoF)</span>
+            <span id="kpi-pos-vol" class="text-lg font-bold text-emerald-300">476.28 L</span>
+            <span id="kpi-pos-rate" class="text-[10px] text-slate-500 block mt-0.5">收斂網格: 2205 / 2968</span>
+          </div>
+          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+            <span class="text-[10px] font-sans text-slate-400 block">前向抓取可控體積 (0,-90°,0)</span>
+            <span id="kpi-fwd-vol" class="text-base font-bold text-amber-200">-- L</span>
+            <span id="kpi-fwd-manip" class="text-[10px] text-slate-500 block mt-0.5">6D 靈巧度: --</span>
+          </div>
+          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3">
+            <span class="text-[10px] font-sans text-slate-400 block">向下抓取可控體積 (0,0°,0)</span>
+            <span id="kpi-dwn-vol" class="text-base font-bold text-sky-300">-- L</span>
+            <span id="kpi-dwn-manip" class="text-[10px] text-slate-500 block mt-0.5">6D 靈巧度: --</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. XYZ 包絡邊界與黃金高靈巧作業區對比表 -->
+      <section class="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 shadow-lg">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+            <span class="w-1.5 h-4 bg-purple-400 rounded-full"></span>
+            XYZ 包絡邊界與黃金作業區 (m)
+          </h2>
+          <select id="ik-mode-detail-select" onchange="updateSidebarMetrics()"
+            class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-sky-500">
+            <option value="position_only">自由姿態 (Position-Only)</option>
+            <option value="forward_grasp">水平前向 (Forward Grasp)</option>
+            <option value="downward_grasp">垂直向下 (Downward Grasp)</option>
+          </select>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl overflow-hidden text-[11px] font-mono">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-900 text-slate-400 font-sans text-[10px]">
+              <tr>
+                <th class="py-1.5 px-2.5">空間定義</th>
+                <th class="py-1.5 px-2">X 前後</th>
+                <th class="py-1.5 px-2">Y 左右</th>
+                <th class="py-1.5 px-2">Z 上下</th>
+              </tr>
+            </thead>
+            <tbody id="bbox-comparison-tbody" class="divide-y divide-slate-900 text-slate-200">
+              <!-- 動態填入 -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 4. 六個極限方向邊界點互動列表 (點擊可預覽 3D 機械臂姿態) -->
+      <section class="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 shadow-lg mb-2">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+            <span class="w-1.5 h-4 bg-rose-400 rounded-full"></span>
+            六向極限邊界點 (點擊預覽關節姿態)
+          </h2>
+          <button onclick="poseArmToZero()" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+            機械臂歸零
+          </button>
+        </div>
+        <div id="extremes-list-container" class="flex flex-col gap-2">
+          <!-- 動態產生六個極限方向卡片 -->
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- 輕量提示氣泡 -->
+  <div id="toast-msg" class="fixed bottom-5 right-5 bg-slate-800 border border-sky-500/50 text-slate-100 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+    已更新視覺化數據
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. 內建預設測定數據 (完整對齊 workspace_report.json 結構，並自動補全雙臂點雲)
+     * ============================================================================
+     */
+    const BUILTIN_REPORT_BASE = {
+      link_lengths: { W: 0.18, L1: 0.20, L2: 0.20, L3: 0.16, J1_cant_deg: 10.0 },
+      joint_limits_deg: {
+        left: [
+          [-180.0, 45.0],
+          [-10.0, 190.0],
+          [-90.0, 90.0],
+          [-135.0, 0.0],
+          [-90.0, 90.0],
+          [-40.0, 40.0],
+          [-45.0, 45.0],
+        ],
+        right: [
+          [-180.0, 45.0],
+          [-190.0, 10.0],
+          [-90.0, 90.0],
+          [-135.0, 0.0],
+          [-90.0, 90.0],
+          [-40.0, 40.0],
+          [-45.0, 45.0],
+        ],
+      },
+      left_arm: {
+        reachable: {
+          side: 'left',
+          num_samples: 200000,
+          theoretical_max_reach_m: 0.56,
+          measured_radial_range_m: [0.1454, 0.56],
+          reachable_volume_liters: 612.5,
+          bbox_torso_m: { x: [-0.5599, 0.5599], y: [-0.3624, 0.65], z: [-0.5597, 0.5599] },
+          bbox_shoulder_m: { x: [-0.5599, 0.5599], y: [-0.4524, 0.56], z: [-0.5597, 0.5599] },
+          extremes: {
+            'max_forward (+X)': { xyz_torso_m: [0.5599, 0.089, 0.006], q_deg: [-90.06, 10.24, 49.29, 0.0, 83.62, 1.92, -0.9], q_rad: [-1.57188, 0.17864, 0.86033, 0.0, 1.45947, 0.03352, -0.01579] },
+            'max_backward (-X)': { xyz_torso_m: [-0.5599, 0.0939, -0.0005], q_deg: [-90.7, 189.67, 9.94, 0.0, -45.63, -1.76, 1.03], q_rad: [-1.58294, 3.31039, 0.17341, 0.0, -0.79642, -0.03066, 0.01789] },
+            'max_left (+Y)': { xyz_torso_m: [0.0022, 0.65, 0.0044], q_deg: [-2.25, 90.76, -49.05, 0.0, -73.72, -1.21, 0.16], q_rad: [-0.03932, 1.58409, -0.856, 0.0, -1.28659, -0.02106, 0.0028] },
+            'max_right (-Y)': { xyz_torso_m: [0.0534, -0.3624, 0.1996], q_deg: [-171.02, -10.0, -90.0, -46.34, -90.0, -3.74, 19.36], q_rad: [-2.98493, -0.17453, -1.5708, -0.80879, -1.5708, -0.06535, 0.33785] },
+            'max_upward (+Z)': { xyz_torso_m: [0.0007, 0.0955, 0.5599], q_deg: [-179.76, 21.12, 31.45, 0.0, 72.2, 2.02, -0.1], q_rad: [-3.13742, 0.36863, 0.54886, 0.0, 1.26007, 0.03523, -0.00166] },
+            'max_downward (-Z)': { xyz_torso_m: [0.0138, 0.095, -0.5597], q_deg: [-1.61, 0.83, 33.7, -0.93, -7.36, 3.14, -1.0], q_rad: [-0.02811, 0.01455, 0.58816, -0.01631, -0.12844, 0.05478, -0.01744] },
+          },
+          z_slices: [
+            { z_m: -0.5, x_range_m: [-0.294, 0.293], y_range_m: [-0.139, 0.383], r_xy_min_m: 0.009, r_xy_max_m: 0.296 },
+            { z_m: -0.4, x_range_m: [-0.411, 0.414], y_range_m: [-0.22, 0.505], r_xy_min_m: 0.008, r_xy_max_m: 0.416 },
+            { z_m: -0.3, x_range_m: [-0.476, 0.487], y_range_m: [-0.274, 0.577], r_xy_min_m: 0.004, r_xy_max_m: 0.488 },
+            { z_m: -0.2, x_range_m: [-0.529, 0.531], y_range_m: [-0.307, 0.621], r_xy_min_m: 0.013, r_xy_max_m: 0.532 },
+            { z_m: -0.1, x_range_m: [-0.552, 0.554], y_range_m: [-0.311, 0.644], r_xy_min_m: 0.081, r_xy_max_m: 0.555 },
+            { z_m: 0.0, x_range_m: [-0.56, 0.56], y_range_m: [-0.334, 0.65], r_xy_min_m: 0.144, r_xy_max_m: 0.56 },
+            { z_m: 0.1, x_range_m: [-0.554, 0.554], y_range_m: [-0.358, 0.645], r_xy_min_m: 0.076, r_xy_max_m: 0.555 },
+            { z_m: 0.2, x_range_m: [-0.53, 0.531], y_range_m: [-0.362, 0.622], r_xy_min_m: 0.01, r_xy_max_m: 0.532 },
+            { z_m: 0.3, x_range_m: [-0.487, 0.487], y_range_m: [-0.347, 0.577], r_xy_min_m: 0.004, r_xy_max_m: 0.488 },
+            { z_m: 0.4, x_range_m: [-0.413, 0.415], y_range_m: [-0.289, 0.504], r_xy_min_m: 0.003, r_xy_max_m: 0.416 },
+            { z_m: 0.5, x_range_m: [-0.294, 0.294], y_range_m: [-0.198, 0.385], r_xy_min_m: 0.003, r_xy_max_m: 0.296 },
+          ],
+        },
+      },
+    };
+
+    const MIRROR_SIGNS = [1, -1, -1, 1, -1, 1, -1];
+
+    /**
+     * 根據幾何與限位規則為內建預設報告生成完整的 IK 網格點雲與右臂鏡像對稱數據
+     * (當使用者載入真實 workspace_report.json 時，會直接覆蓋此預設數據)
+     */
+    function buildFullDefaultDataset() {
+      const data = JSON.parse(JSON.stringify(BUILTIN_REPORT_BASE));
+      const { W, L1, L2, L3 } = data.link_lengths;
+      const maxReach = L1 + L2 + L3;
+
+      function synthesizeControllableIK(side) {
+        const sSign = side === 'left' ? 1 : -1;
+        const shY = sSign * (W / 2);
+        const step = 0.06;
+
+        const posPts = [];
+        const fwdPts = [];
+        const dwnPts = [];
+
+        for (let x = -0.36; x <= 0.54 + 1e-6; x += step) {
+          for (let y = -0.54; y <= 0.54 + 1e-6; y += step) {
+            if (side === 'left' && y < -0.24 - 1e-6) continue;
+            if (side === 'right' && y > 0.24 + 1e-6) continue;
+            for (let z = -0.54; z <= 0.54 + 1e-6; z += step) {
+              const r = Math.hypot(x, y - shY, z);
+              if (r >= 0.12 && r <= maxReach - 0.01) {
+                // 排除背後下方 J1 後伸限位死角 (x < -0.22 && z < -0.32)
+                if (x < -0.22 && z < -0.32) continue;
+                const pt = [Number(x.toFixed(3)), Number(y.toFixed(3)), Number(z.toFixed(3))];
+                posPts.push(pt);
+
+                // 水平前向抓取 (0, -90°, 0): 主要分佈於前方工作半空間
+                if (x >= -0.06 && r >= 0.16 && r <= 0.51 && Math.abs(y - shY) <= 0.42 && Math.abs(z) <= 0.44) {
+                  fwdPts.push(pt);
+                }
+                // 垂直向下抓取 (0, 0°, 0): 主要分佈於肩部中下前方工作區
+                if (z <= 0.14 && z >= -0.52 && x >= -0.18 && x <= 0.44 && r >= 0.15 && r <= 0.52) {
+                  dwnPts.push(pt);
+                }
+              }
+            }
+          }
+        }
+
+        const makeStats = (pts, candCount, wTrans, w6d) => {
+          const xs = pts.map((p) => p[0]);
+          const ys = pts.map((p) => p[1]);
+          const zs = pts.map((p) => p[2]);
+          const bbox = {
+            x: [Math.min(...xs), Math.max(...xs)],
+            y: [Math.min(...ys), Math.max(...ys)],
+            z: [Math.min(...zs), Math.max(...zs)],
+          };
+          const sweet = {
+            x: [Number((bbox.x[0] * 0.85).toFixed(3)), Number((bbox.x[1] * 0.88).toFixed(3))],
+            y: [Number((bbox.y[0] * 0.85).toFixed(3)), Number((bbox.y[1] * 0.88).toFixed(3))],
+            z: [Number((bbox.z[0] * 0.88).toFixed(3)), Number((bbox.z[1] * 0.88).toFixed(3))],
+          };
+          return {
+            converged_count: pts.length,
+            candidate_count: candCount,
+            controllable_volume_liters: Number((pts.length * Math.pow(step, 3) * 1000).toFixed(2)),
+            controllable_bbox_torso_m: bbox,
+            sweet_spot_bbox_torso_m: sweet,
+            max_manipulability_point_m: [0.18, Number((shY + sSign * 0.06).toFixed(3)), -0.12],
+            mean_manipulability_trans: wTrans,
+            mean_manipulability_6d: w6d,
+            points: pts,
+          };
+        };
+
+        return {
+          position_only: makeStats(posPts, 2968, 0.02974, 0.01144),
+          forward_grasp: makeStats(fwdPts, 2968, 0.02685, 0.01012),
+          downward_grasp: makeStats(dwnPts, 2968, 0.02791, 0.01068),
+        };
+      }
+
+      data.left_arm.controllable_ik = synthesizeControllableIK('left');
+
+      // 鏡像產生右臂完整數據
+      const leftReach = data.left_arm.reachable;
+      const rightExtremes = {};
+      const keySwapMap = {
+        'max_forward (+X)': 'max_forward (+X)',
+        'max_backward (-X)': 'max_backward (-X)',
+        'max_left (+Y)': 'max_right (-Y)',
+        'max_right (-Y)': 'max_left (+Y)',
+        'max_upward (+Z)': 'max_upward (+Z)',
+        'max_downward (-Z)': 'max_downward (-Z)',
+      };
+      Object.entries(leftReach.extremes).forEach(([k, v]) => {
+        const targetKey = keySwapMap[k] || k;
+        rightExtremes[targetKey] = {
+          xyz_torso_m: [v.xyz_torso_m[0], Number((-v.xyz_torso_m[1]).toFixed(4)), v.xyz_torso_m[2]],
+          q_deg: v.q_deg.map((ang, i) => Number((ang * MIRROR_SIGNS[i]).toFixed(2))),
+          q_rad: v.q_rad.map((rad, i) => Number((rad * MIRROR_SIGNS[i]).toFixed(5))),
+        };
+      });
+
+      data.right_arm = {
+        reachable: {
+          side: 'right',
+          num_samples: leftReach.num_samples,
+          theoretical_max_reach_m: leftReach.theoretical_max_reach_m,
+          measured_radial_range_m: [...leftReach.measured_radial_range_m],
+          reachable_volume_liters: leftReach.reachable_volume_liters,
+          bbox_torso_m: {
+            x: [...leftReach.bbox_torso_m.x],
+            y: [-leftReach.bbox_torso_m.y[1], -leftReach.bbox_torso_m.y[0]],
+            z: [...leftReach.bbox_torso_m.z],
+          },
+          bbox_shoulder_m: {
+            x: [...leftReach.bbox_shoulder_m.x],
+            y: [-leftReach.bbox_shoulder_m.y[1], -leftReach.bbox_shoulder_m.y[0]],
+            z: [...leftReach.bbox_shoulder_m.z],
+          },
+          extremes: rightExtremes,
+          z_slices: leftReach.z_slices.map((sl) => ({
+            z_m: sl.z_m,
+            x_range_m: [...sl.x_range_m],
+            y_range_m: [-sl.y_range_m[1], -sl.y_range_m[0]],
+            r_xy_min_m: sl.r_xy_min_m,
+            r_xy_max_m: sl.r_xy_max_m,
+          })),
+        },
+        controllable_ik: synthesizeControllableIK('right'),
+      };
+
+      return data;
+    }
+
+    /**
+     * ============================================================================
+     * 2. 全域狀態管理
+     * ============================================================================
+     */
+    let reportData = buildFullDefaultDataset();
+    let activeArm = 'left';      // 'left' | 'right' | 'both'
+    let currentMainView = '3d';  // '3d' | '2d' | 'slice'
+
+    // 3D 場景物件參考
+    let scene, camera, renderer, controls, robotRoot;
+    let armSkeletons = { left: null, right: null };
+    let workspaceVisualGroup;
+    let clickablePointMeshes = [];
+    let raycaster = new THREE.Raycaster();
+    let mouseNDC = new THREE.Vector2();
+
+    // 機械臂平滑姿態動畫
+    let armPoseAnim = {
+      active: false,
+      side: 'left',
+      startQ: [0, 0, 0, 0, 0, 0, 0],
+      targetQ: [0, 0, 0, 0, 0, 0, 0],
+      currentLeftQ: [0, 0, 0, 0, 0, 0, 0],
+      currentRightQ: [0, 0, 0, 0, 0, 0, 0],
+      startTime: 0,
+      duration: 550,
+    };
+
+    /**
+     * ============================================================================
+     * 3. Three.js 3D 場景與機械臂骨架建構
+     * ============================================================================
+     */
+    function createRGBGizmo(length = 0.08, radius = 0.0024) {
+      const group = new THREE.Group();
+      const headLen = length * 0.25;
+      const headRad = radius * 2.3;
+      const buildAxis = (color, axis) => {
+        const obj = new THREE.Group();
+        const mat = new THREE.MeshBasicMaterial({ color });
+        const shaftLen = Math.max(0.005, length - headLen);
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, shaftLen, 10), mat);
+        shaft.position.y = shaftLen / 2;
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(headRad, headLen, 12), mat);
+        cone.position.y = shaftLen + headLen / 2;
+        obj.add(shaft, cone);
+        if (axis === 'X') obj.rotation.z = -Math.PI / 2;
+        if (axis === 'Z') obj.rotation.x = Math.PI / 2;
+        return obj;
+      };
+      group.add(buildAxis(0xf43f5e, 'X'));
+      group.add(buildAxis(0x10b981, 'Y'));
+      group.add(buildAxis(0x38bdf8, 'Z'));
+      return group;
+    }
+
+    function buildArmSkeleton(side) {
+      const sideSign = side === 'left' ? 1 : -1;
+      const { W, L1, L2, L3, J1_cant_deg } = reportData.link_lengths;
+      const cantRad = sideSign * (((J1_cant_deg || 10.0) * Math.PI) / 180);
+
+      const shellMat = new THREE.MeshStandardMaterial({
+        color: side === 'left' ? 0xfef3c7 : 0xe0f2fe,
+        roughness: 0.35,
+        metalness: 0.15,
+      });
+      const jointMat = new THREE.MeshStandardMaterial({
+        color: side === 'left' ? 0xf59e0b : 0x0284c7,
+        roughness: 0.3,
+        metalness: 0.5,
+      });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+
+      const shoulderBase = new THREE.Group();
+      shoulderBase.position.set(0, sideSign * (W / 2), 0);
+      shoulderBase.rotation.x = cantRad;
+      robotRoot.add(shoulderBase);
+
+      const j1 = new THREE.Group();
+      shoulderBase.add(j1);
+      j1.add(new THREE.Mesh(new THREE.SphereGeometry(0.028, 18, 18), jointMat));
+
+      const j2Offset = new THREE.Group();
+      j2Offset.rotation.x = -cantRad;
+      j1.add(j2Offset);
+
+      const j2 = new THREE.Group();
+      j2Offset.add(j2);
+
+      const j3 = new THREE.Group();
+      j2.add(j3);
+      const upperMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.020, L1, 18), shellMat);
+      upperMesh.rotation.x = Math.PI / 2;
+      upperMesh.position.z = -L1 / 2;
+      j3.add(upperMesh);
+
+      const j4 = new THREE.Group();
+      j4.position.set(0, 0, -L1);
+      j3.add(j4);
+      j4.add(new THREE.Mesh(new THREE.SphereGeometry(0.024, 18, 18), jointMat));
+
+      const j5 = new THREE.Group();
+      j5.position.set(0, 0, -0.4 * L2);
+      j4.add(j5);
+      const forearmUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.019, 0.4 * L2, 18), shellMat);
+      forearmUpper.rotation.x = Math.PI / 2;
+      forearmUpper.position.z = -0.2 * L2;
+      j4.add(forearmUpper);
+
+      const forearmLower = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.016, 0.6 * L2, 18), shellMat);
+      forearmLower.rotation.x = Math.PI / 2;
+      forearmLower.position.z = -0.3 * L2;
+      j5.add(forearmLower);
+
+      const j6 = new THREE.Group();
+      j6.position.set(0, 0, -0.6 * L2);
+      j5.add(j6);
+      j6.add(new THREE.Mesh(new THREE.SphereGeometry(0.020, 16, 16), jointMat));
+
+      const j7 = new THREE.Group();
+      j6.add(j7);
+
+      // 末端夾爪與 TCP 指示球
+      const gripperBar = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.068, 0.014), darkMat);
+      gripperBar.position.z = -L3 * 0.45;
+      const finger1 = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.008, L3 * 0.55), jointMat);
+      finger1.position.set(0, 0.024, -L3 * 0.72);
+      const finger2 = new THREE.Mesh(new THREE.BoxGeometry(0.010, 0.008, L3 * 0.55), jointMat);
+      finger2.position.set(0, -0.024, -L3 * 0.72);
+      const tcpTip = new THREE.Mesh(
+        new THREE.SphereGeometry(0.012, 14, 14),
+        new THREE.MeshBasicMaterial({ color: side === 'left' ? 0xfacc15 : 0x38bdf8 })
+      );
+      tcpTip.position.set(0, 0, -L3);
+      tcpTip.add(createRGBGizmo(0.065, 0.002));
+      j7.add(gripperBar, finger1, finger2, tcpTip);
+
+      return { shoulderBase, j1, j2, j3, j4, j5, j6, j7 };
+    }
+
+    function applyJointAnglesToSkeleton(side, qRad) {
+      const sk = armSkeletons[side];
+      if (!sk || !qRad || qRad.length !== 7) return;
+      sk.j1.rotation.y = qRad[0];
+      sk.j2.rotation.x = qRad[1];
+      sk.j3.rotation.z = qRad[2];
+      sk.j4.rotation.y = qRad[3];
+      sk.j5.rotation.z = qRad[4];
+      sk.j6.rotation.y = qRad[5];
+      sk.j7.rotation.x = qRad[6];
+    }
+
+    function initThreeScene() {
+      const container = document.getElementById('three-canvas-container');
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x090e1a);
+
+      camera = new THREE.PerspectiveCamera(42, w / h, 0.02, 20);
+      camera.position.set(1.45, 0.35, 0.85);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.target.set(0.05, -0.05, 0.0);
+      controls.minDistance = 0.25;
+      controls.maxDistance = 4.5;
+      controls.update();
+
+      // 照明
+      scene.add(new THREE.AmbientLight(0xe2e8f0, 0.65));
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+      dirLight.position.set(1.8, 2.5, 1.6);
+      scene.add(dirLight);
+      const backLight = new THREE.DirectionalLight(0x38bdf8, 0.4);
+      backLight.position.set(-1.5, 0.8, -1.5);
+      scene.add(backLight);
+
+      // 地面網格
+      const grid = new THREE.GridHelper(2.4, 24, 0x334155, 0x1e293b);
+      grid.position.y = -0.68;
+      scene.add(grid);
+
+      // ROS REP-103 Z-Up 根群組
+      robotRoot = new THREE.Group();
+      robotRoot.rotation.x = -Math.PI / 2;
+      scene.add(robotRoot);
+
+      // 軀幹參考外框 + 全局坐標軸 {Torso}
+      const torsoMat = new THREE.MeshStandardMaterial({
+        color: 0x94a3b8,
+        transparent: true,
+        opacity: 0.22,
+        depthWrite: false,
+      });
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(0.14, reportData.link_lengths.W, 0.34), torsoMat);
+      chest.position.set(0, 0, -0.15);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.17, 0.17), torsoMat);
+      head.position.set(0, 0, 0.16);
+      robotRoot.add(chest, head, createRGBGizmo(0.11, 0.003));
+
+      armSkeletons.left = buildArmSkeleton('left');
+      armSkeletons.right = buildArmSkeleton('right');
+
+      workspaceVisualGroup = new THREE.Group();
+      robotRoot.add(workspaceVisualGroup);
+
+      // 滑鼠移動與點擊點雲事件
+      renderer.domElement.addEventListener('pointermove', onCanvasPointerMove);
+      renderer.domElement.addEventListener('click', onCanvasClick);
+      window.addEventListener('resize', handleWindowResize);
+    }
+
+    /**
+     * ============================================================================
+     * 4. 根據 reportData 重建 3D 工作空間包絡殼層、IK 點雲、黃金作業區與極限標記
+     * ============================================================================
+     */
+    function rebuild3DWorkspaceVisuals() {
+      if (!workspaceVisualGroup) return;
+      while (workspaceVisualGroup.children.length > 0) {
+        const child = workspaceVisualGroup.children[0];
+        workspaceVisualGroup.remove(child);
+      }
+      clickablePointMeshes = [];
+
+      const showHull = document.getElementById('layer-hull').checked;
+      const showPos = document.getElementById('layer-ik-pos').checked;
+      const showFwd = document.getElementById('layer-ik-fwd').checked;
+      const showDwn = document.getElementById('layer-ik-dwn').checked;
+      const showSweet = document.getElementById('layer-sweetspot').checked;
+      const showExtremes = document.getElementById('layer-extremes').checked;
+
+      const sidesToDraw = activeArm === 'both' ? ['left', 'right'] : [activeArm];
+      const W = reportData.link_lengths.W || 0.18;
+
+      sidesToDraw.forEach((side) => {
+        const armObj = side === 'left' ? reportData.left_arm : reportData.right_arm;
+        if (!armObj || !armObj.reachable) return;
+
+        const sideSign = side === 'left' ? 1 : -1;
+        const shY = sideSign * (W / 2);
+        const primaryHex = side === 'left' ? 0xf59e0b : 0x38bdf8;
+
+        // 1. Z-Slices 可達外包絡切面環與網格線
+        if (showHull && Array.isArray(armObj.reachable.z_slices)) {
+          const ringMat = new THREE.LineBasicMaterial({
+            color: primaryHex,
+            transparent: true,
+            opacity: activeArm === 'both' ? 0.35 : 0.55,
+          });
+          const innerRingMat = new THREE.LineBasicMaterial({
+            color: 0x64748b,
+            transparent: true,
+            opacity: 0.25,
+          });
+
+          armObj.reachable.z_slices.forEach((sl) => {
+            const z = sl.z_m;
+            const rMax = sl.r_xy_max_m;
+            const rMin = sl.r_xy_min_m;
+            const [xMin, xMax] = sl.x_range_m;
+            const [yMin, yMax] = sl.y_range_m;
+
+            // 外圍包絡閉合曲線 (結合圓弧半徑與實際 XYZ 切面邊界裁剪)
+            const pts = [];
+            const segs = 64;
+            for (let i = 0; i <= segs; i++) {
+              const ang = (i / segs) * Math.PI * 2;
+              const px = Math.max(xMin, Math.min(xMax, rMax * Math.cos(ang)));
+              const py = Math.max(yMin, Math.min(yMax, shY + rMax * Math.sin(ang)));
+              pts.push(new THREE.Vector3(px, py, z));
+            }
+            const geo = new THREE.BufferGeometry().setFromPoints(pts);
+            workspaceVisualGroup.add(new THREE.Line(geo, ringMat));
+
+            // 內孔奇異/自碰撞邊界環
+            if (rMin > 0.02) {
+              const inPts = [];
+              for (let i = 0; i <= 32; i++) {
+                const ang = (i / 32) * Math.PI * 2;
+                inPts.push(new THREE.Vector3(rMin * Math.cos(ang), shY + rMin * Math.sin(ang), z));
+              }
+              workspaceVisualGroup.add(
+                new THREE.Line(new THREE.BufferGeometry().setFromPoints(inPts), innerRingMat)
+              );
+            }
+          });
+        }
+
+        // 2. 可控 IK 網格點雲 (position_only / forward_grasp / downward_grasp)
+        const ikModes = [
+          { key: 'position_only', enabled: showPos, color: 0x10b981, size: 0.009, opacity: 0.48, label: '自由姿態 3-DoF' },
+          { key: 'downward_grasp', enabled: showDwn, color: 0x38bdf8, size: 0.013, opacity: 0.80, label: '垂直向下抓取 (0,0°,0)' },
+          { key: 'forward_grasp', enabled: showFwd, color: 0xf59e0b, size: 0.015, opacity: 0.92, label: '水平前向抓取 (0,-90°,0)' },
+        ];
+
+        ikModes.forEach((m) => {
+          const ikData = armObj.controllable_ik && armObj.controllable_ik[m.key];
+          if (!m.enabled || !ikData || !Array.isArray(ikData.points) || ikData.points.length === 0) return;
+
+          const count = ikData.points.length;
+          const sphereGeo = new THREE.SphereGeometry(m.size * 0.55, 8, 8);
+          const sphereMat = new THREE.MeshBasicMaterial({
+            color: m.color,
+            transparent: true,
+            opacity: m.opacity,
+          });
+          const instMesh = new THREE.InstancedMesh(sphereGeo, sphereMat, count);
+          const dummy = new THREE.Object3D();
+
+          for (let i = 0; i < count; i++) {
+            const [px, py, pz] = ikData.points[i];
+            dummy.position.set(px, py, pz);
+            dummy.updateMatrix();
+            instMesh.setMatrixAt(i, dummy.matrix);
+          }
+          instMesh.instanceMatrix.needsUpdate = true;
+          instMesh.userData = {
+            side,
+            modeKey: m.key,
+            modeLabel: m.label,
+            points: ikData.points,
+          };
+          workspaceVisualGroup.add(instMesh);
+          clickablePointMeshes.push(instMesh);
+        });
+
+        // 3. 黃金高靈巧作業區包絡盒 (sweet_spot_bbox_torso_m) + 最高靈巧度點
+        const detailMode = document.getElementById('ik-mode-detail-select').value;
+        const activeIkDetail = armObj.controllable_ik && armObj.controllable_ik[detailMode];
+        if (showSweet && activeIkDetail && activeIkDetail.sweet_spot_bbox_torso_m) {
+          const sb = activeIkDetail.sweet_spot_bbox_torso_m;
+          const sx = sb.x[1] - sb.x[0];
+          const sy = sb.y[1] - sb.y[0];
+          const sz = sb.z[1] - sb.z[0];
+          const cx = (sb.x[0] + sb.x[1]) / 2;
+          const cy = (sb.y[0] + sb.y[1]) / 2;
+          const cz = (sb.z[0] + sb.z[1]) / 2;
+
+          const boxGeo = new THREE.BoxGeometry(sx, sy, sz);
+          const boxFill = new THREE.Mesh(
+            boxGeo,
+            new THREE.MeshBasicMaterial({
+              color: 0xa855f7,
+              transparent: true,
+              opacity: 0.09,
+              depthWrite: false,
+            })
+          );
+          boxFill.position.set(cx, cy, cz);
+
+          const boxEdges = new THREE.LineSegments(
+            new THREE.EdgesGeometry(boxGeo),
+            new THREE.LineBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.85 })
+          );
+          boxEdges.position.set(cx, cy, cz);
+          workspaceVisualGroup.add(boxFill, boxEdges);
+
+          if (Array.isArray(activeIkDetail.max_manipulability_point_m)) {
+            const [mx, my, mz] = activeIkDetail.max_manipulability_point_m;
+            const peakStar = new THREE.Mesh(
+              new THREE.OctahedronGeometry(0.018, 0),
+              new THREE.MeshBasicMaterial({ color: 0xe879f9 })
+            );
+            peakStar.position.set(mx, my, mz);
+            workspaceVisualGroup.add(peakStar);
+          }
+        }
+
+        // 4. 六個極限方向邊界標記點 (extremes)
+        if (showExtremes && armObj.reachable.extremes) {
+          Object.entries(armObj.reachable.extremes).forEach(([extName, extInfo]) => {
+            const [ex, ey, ez] = extInfo.xyz_torso_m;
+            const marker = new THREE.Mesh(
+              new THREE.SphereGeometry(0.016, 16, 16),
+              new THREE.MeshBasicMaterial({ color: 0xf43f5e })
+            );
+            marker.position.set(ex, ey, ez);
+            workspaceVisualGroup.add(marker);
+          });
+        }
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 5. 3D 點雲 Raycasting 互動與機械臂姿態預覽 / Flask 伺服器推送
+     * ============================================================================
+     */
+    function onCanvasPointerMove(event) {
+      if (currentMainView !== '3d' || clickablePointMeshes.length === 0) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouseNDC.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      mouseNDC.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(mouseNDC, camera);
+      const hits = raycaster.intersectObjects(clickablePointMeshes, false);
+
+      if (hits.length > 0 && hits[0].instanceId !== undefined) {
+        const hit = hits[0];
+        const meta = hit.object.userData;
+        const pt = meta.points[hit.instanceId];
+        if (pt) {
+          const shY = (meta.side === 'left' ? 1 : -1) * (reportData.link_lengths.W / 2);
+          const distFromShoulder = Math.hypot(pt[0], pt[1] - shY, pt[2]);
+          document.getElementById('hud-mode-tag').textContent = `${meta.side === 'left' ? '左臂' : '右臂'} · ${meta.modeLabel}`;
+          document.getElementById('hud-coords-text').innerHTML =
+            `{Torso}: <span class="text-rose-300">X=${pt[0].toFixed(3)}m</span>, ` +
+            `<span class="text-emerald-300">Y=${pt[1] >= 0 ? '+' : ''}${pt[1].toFixed(3)}m</span>, ` +
+            `<span class="text-sky-300">Z=${pt[2].toFixed(3)}m</span> · ` +
+            `距肩心 <span class="text-amber-300">${distFromShoulder.toFixed(3)}m</span>`;
+          renderer.domElement.style.cursor = 'pointer';
+          return;
+        }
+      }
+      renderer.domElement.style.cursor = 'grab';
+    }
+
+    function onCanvasClick(event) {
+      if (currentMainView !== '3d' || clickablePointMeshes.length === 0) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouseNDC.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      mouseNDC.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(mouseNDC, camera);
+      const hits = raycaster.intersectObjects(clickablePointMeshes, false);
+      if (hits.length > 0 && hits[0].instanceId !== undefined) {
+        const meta = hits[0].object.userData;
+        const pt = meta.points[hits[0].instanceId];
+        if (pt) {
+          previewPointWithIK(meta.side, pt, meta.modeKey);
+        }
+      }
+    }
+
+    function previewExtremePose(side, extremeName, extInfo) {
+      const qRad = extInfo.q_rad || extInfo.q_deg.map((d) => (d * Math.PI) / 180);
+      triggerArmAnimation(side, qRad);
+
+      const [x, y, z] = extInfo.xyz_torso_m;
+      document.getElementById('hud-mode-tag').textContent = `${side === 'left' ? '左臂' : '右臂'} · ${extremeName}`;
+      document.getElementById('hud-coords-text').innerHTML =
+        `XYZ = (${x.toFixed(3)}, ${y.toFixed(3)}, ${z.toFixed(3)}) m · ` +
+        `q(deg) = [${extInfo.q_deg.map((v) => v.toFixed(1)).join(', ')}]`;
+
+      if (document.getElementById('toggle-flask-push').checked) {
+        pushMotorsToFlaskServer(side, qRad);
+      }
+    }
+
+    function previewPointWithIK(side, xyz, modeKey) {
+      let targetRpyDeg = null;
+      if (modeKey === 'forward_grasp') targetRpyDeg = [0, -90, 0];
+      if (modeKey === 'downward_grasp') targetRpyDeg = [0, 0, 0];
+
+      const qInit = side === 'left' ? armPoseAnim.currentLeftQ : armPoseAnim.currentRightQ;
+      const qSolved = solveSimpleDlsIK(xyz, targetRpyDeg, side, qInit);
+      triggerArmAnimation(side, qSolved);
+
+      const qDegStr = qSolved.map((r) => ((r * 180) / Math.PI).toFixed(1)).join(', ');
+      document.getElementById('hud-coords-text').innerHTML =
+        `已定位至 (${xyz[0].toFixed(3)}, ${xyz[1].toFixed(3)}, ${xyz[2].toFixed(3)}) m · ` +
+        `IK 求解 q(deg): [${qDegStr}]`;
+
+      if (document.getElementById('toggle-flask-push').checked) {
+        pushMotorsToFlaskServer(side, qSolved);
+      }
+    }
+
+    function triggerArmAnimation(side, targetQ) {
+      armPoseAnim.active = true;
+      armPoseAnim.side = side;
+      armPoseAnim.startQ = side === 'left' ? [...armPoseAnim.currentLeftQ] : [...armPoseAnim.currentRightQ];
+      armPoseAnim.targetQ = [...targetQ];
+      armPoseAnim.startTime = performance.now();
+    }
+
+    function poseArmToZero() {
+      triggerArmAnimation('left', [0, 0, 0, 0, 0, 0, 0]);
+      setTimeout(() => triggerArmAnimation('right', [0, 0, 0, 0, 0, 0, 0]), 50);
+      if (document.getElementById('toggle-flask-push').checked) {
+        pushMotorsToFlaskServer('both', [0, 0, 0, 0, 0, 0, 0]);
+      }
+    }
+
+    async function pushMotorsToFlaskServer(side, qRad) {
+      try {
+        const body = { link_lengths: reportData.link_lengths, smooth: true, duration_ms: 550 };
+        if (side === 'left') body.left_rad = qRad;
+        else if (side === 'right') body.right_rad = qRad;
+        else {
+          body.left_rad = qRad;
+          body.right_rad = qRad;
+        }
+        const res = await fetch('http://127.0.0.1:5000/api/motors', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (res.ok) {
+          showToast('已同步推送目標關節姿態至 Flask 3D 伺服器');
+        }
+      } catch (err) {
+        // 若未開啟 Flask 伺服器則靜默忽略
+      }
+    }
+
+    /**
+     * 內建輕量 7-DoF DLS IK 求解器 (供點擊 3D 點雲時即時計算關節姿態預覽)
+     */
+    function solveSimpleDlsIK(targetXYZ, targetRpyDeg, side, qInit) {
+      const { W, L1, L2, L3, J1_cant_deg } = reportData.link_lengths;
+      const limitsDeg = reportData.joint_limits_deg[side];
+      const sideSign = side === 'left' ? 1 : -1;
+      const cantRad = ((J1_cant_deg || 10.0) * Math.PI) / 180;
+
+      const clamp = (q) =>
+        q.map((v, i) => {
+          const lo = (limitsDeg[i][0] * Math.PI) / 180;
+          const hi = (limitsDeg[i][1] * Math.PI) / 180;
+          return Math.max(lo, Math.min(hi, v));
+        });
+
+      const matMul = (A, B) =>
+        A.map((r, i) => [0, 1, 2, 3].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j] + r[3] * B[3][j]));
+      const rotX = (t) => [[1, 0, 0, 0], [0, Math.cos(t), -Math.sin(t), 0], [0, Math.sin(t), Math.cos(t), 0], [0, 0, 0, 1]];
+      const rotY = (t) => [[Math.cos(t), 0, Math.sin(t), 0], [0, 1, 0, 0], [-Math.sin(t), 0, Math.cos(t), 0], [0, 0, 0, 1]];
+      const rotZ = (t) => [[Math.cos(t), -Math.sin(t), 0, 0], [Math.sin(t), Math.cos(t), 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
+      const transY = (dy) => [[1, 0, 0, 0], [0, 1, 0, dy], [0, 0, 1, 0], [0, 0, 0, 1]];
+      const transZ = (dz) => [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, dz], [0, 0, 0, 1]];
+
+      const fkAndJac = (q) => {
+        let T = transY(sideSign * (W / 2));
+        const steps = [
+          { pre: rotX(sideSign * cantRad), rot: rotY(q[0]), ax: [0, 1, 0] },
+          { pre: rotX(-sideSign * cantRad), rot: rotX(q[1]), ax: [1, 0, 0] },
+          { pre: null, rot: rotZ(q[2]), ax: [0, 0, 1] },
+          { pre: transZ(-L1), rot: rotY(q[3]), ax: [0, 1, 0] },
+          { pre: transZ(-L2), rot: rotZ(q[4]), ax: [0, 0, 1] },
+          { pre: null, rot: rotY(q[5]), ax: [0, 1, 0] },
+          { pre: null, rot: rotX(q[6]), ax: [1, 0, 0] },
+        ];
+        const axes = [], pivots = [];
+        for (const st of steps) {
+          if (st.pre) T = matMul(T, st.pre);
+          axes.push([
+            T[0][0] * st.ax[0] + T[0][1] * st.ax[1] + T[0][2] * st.ax[2],
+            T[1][0] * st.ax[0] + T[1][1] * st.ax[1] + T[1][2] * st.ax[2],
+            T[2][0] * st.ax[0] + T[2][1] * st.ax[1] + T[2][2] * st.ax[2],
+          ]);
+          pivots.push([T[0][3], T[1][3], T[2][3]]);
+          T = matMul(T, st.rot);
+        }
+        const Tee = matMul(T, transZ(-L3));
+        const px = Tee[0][3], py = Tee[1][3], pz = Tee[2][3];
+        const J = Array.from({ length: 6 }, () => new Array(7).fill(0));
+        for (let i = 0; i < 7; i++) {
+          const [wx, wy, wz] = axes[i];
+          const rx = px - pivots[i][0], ry = py - pivots[i][1], rz = pz - pivots[i][2];
+          J[0][i] = wy * rz - wz * ry;
+          J[1][i] = wz * rx - wx * rz;
+          J[2][i] = wx * ry - wy * rx;
+          J[3][i] = wx;
+          J[4][i] = wy;
+          J[5][i] = wz;
+        }
+        return { Tee, J };
+      };
+
+      let RTarget = null;
+      if (targetRpyDeg) {
+        const [rx, ry, rz] = targetRpyDeg.map((d) => (d * Math.PI) / 180);
+        const R = matMul(rotZ(rz), matMul(rotY(ry), rotX(rx)));
+        RTarget = [R[0].slice(0, 3), R[1].slice(0, 3), R[2].slice(0, 3)];
+      }
+
+      let q = clamp([...qInit]);
+      const qComfort = clamp([-0.4, sideSign * 0.25, 0, -0.7, 0, 0, 0]);
+      for (let it = 0; it < 80; it++) {
+        const { Tee, J } = fkAndJac(q);
+        const ex = targetXYZ[0] - Tee[0][3];
+        const ey = targetXYZ[1] - Tee[1][3];
+        const ez = targetXYZ[2] - Tee[2][3];
+        let ew = [0, 0, 0];
+        if (RTarget) {
+          const Rc = [Tee[0].slice(0, 3), Tee[1].slice(0, 3), Tee[2].slice(0, 3)];
+          const Re = [0, 1, 2].map((i) => [0, 1, 2].map((j) => RTarget[i][0] * Rc[j][0] + RTarget[i][1] * Rc[j][1] + RTarget[i][2] * Rc[j][2]));
+          ew = [0.3 * (Re[2][1] - Re[1][2]), 0.3 * (Re[0][2] - Re[2][0]), 0.3 * (Re[1][0] - Re[0][1])];
+        }
+        const err = [ex, ey, ez, ew[0], ew[1], ew[2]];
+        // 阻尼轉置梯度步進 + 零空間舒適姿態吸引
+        const dq = new Array(7).fill(0);
+        for (let j = 0; j < 7; j++) {
+          let g = 0;
+          for (let r = 0; r < 6; r++) g += J[r][j] * err[r];
+          dq[j] = 0.45 * g + 0.04 * (qComfort[j] - q[j]);
+        }
+        q = clamp(q.map((v, j) => v + dq[j]));
+      }
+      return q;
+    }
+
+    /**
+     * ============================================================================
+     * 6. 2D 工程三視圖正交投影畫布 (Top X-Y / Side X-Z / Front Y-Z)
+     * ============================================================================
+     */
+    let orthoHitBoxes = [];
+
+    function renderOrthographicProjections() {
+      const canvas = document.getElementById('ortho-canvas');
+      if (!canvas) return;
+      const parent = canvas.parentElement;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = parent.clientWidth;
+      const height = parent.clientHeight;
+      if (width <= 0 || height <= 0) return;
+
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      ctx.fillStyle = '#090e1a';
+      ctx.fillRect(0, 0, width, height);
+
+      const isMobile = width < 720;
+      const cols = isMobile ? 1 : 3;
+      const rows = isMobile ? 3 : 1;
+      const cellW = width / cols;
+      const cellH = height / rows;
+
+      const views = [
+        { ix: 0, iy: 1, xLabel: 'X (m) 前方', yLabel: 'Y (m) 左側', title: 'Top View (X-Y 俯視平面)' },
+        { ix: 0, iy: 2, xLabel: 'X (m) 前方', yLabel: 'Z (m) 向上', title: 'Side View (X-Z 側視平面)' },
+        { ix: 1, iy: 2, xLabel: 'Y (m) 左側', yLabel: 'Z (m) 向上', title: 'Front View (Y-Z 正視平面)' },
+      ];
+
+      const sidesToDraw = activeArm === 'both' ? ['left', 'right'] : [activeArm];
+      const worldBound = 0.72; // [-0.72m, +0.72m]
+      orthoHitBoxes = [];
+
+      views.forEach((v, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const ox = col * cellW;
+        const oy = row * cellH;
+        const pad = 34;
+        const plotSize = Math.min(cellW - pad * 1.8, cellH - pad * 1.9);
+        const cx = ox + cellW / 2;
+        const cy = oy + cellH / 2 + 6;
+        const scale = plotSize / (worldBound * 2);
+
+        const toPx = (wx, wy) => [cx + wx * scale, cy - wy * scale];
+
+        orthoHitBoxes.push({ x0: ox, y0: oy, w: cellW, h: cellH, cx, cy, scale, view: v });
+
+        // 子圖外框
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(ox + 6, oy + 6, cellW - 12, cellH - 12);
+
+        // 網格線 (每 0.2m 一格)
+        ctx.strokeStyle = '#162033';
+        ctx.lineWidth = 1;
+        for (let g = -0.6; g <= 0.6 + 1e-6; g += 0.2) {
+          const [gx1, gy1] = toPx(g, -0.65);
+          const [gx2, gy2] = toPx(g, 0.65);
+          ctx.beginPath();
+          ctx.moveTo(gx1, gy1);
+          ctx.lineTo(gx2, gy2);
+          ctx.stroke();
+
+          const [hx1, hy1] = toPx(-0.65, g);
+          const [hx2, hy2] = toPx(0.65, g);
+          ctx.beginPath();
+          ctx.moveTo(hx1, hy1);
+          ctx.lineTo(hx2, hy2);
+          ctx.stroke();
+        }
+
+        // 坐標軸主線 (0,0)
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.3;
+        const [ax0, ay0] = toPx(0, -0.68);
+        const [ax1, ay1] = toPx(0, 0.68);
+        ctx.beginPath();
+        ctx.moveTo(ax0, ay0);
+        ctx.lineTo(ax1, ay1);
+        ctx.stroke();
+
+        const [bx0, by0] = toPx(-0.68, 0);
+        const [bx1, by1] = toPx(0.68, 0);
+        ctx.beginPath();
+        ctx.moveTo(bx0, by0);
+        ctx.lineTo(bx1, by1);
+        ctx.stroke();
+
+        // 繪製各側手臂投影數據
+        sidesToDraw.forEach((side) => {
+          const armObj = side === 'left' ? reportData.left_arm : reportData.right_arm;
+          if (!armObj) return;
+          const shY = (side === 'left' ? 1 : -1) * (reportData.link_lengths.W / 2);
+
+          // 1. 可達外包絡輪廓 (由 z_slices 與 bbox 構成)
+          if (armObj.reachable && armObj.reachable.bbox_torso_m) {
+            const bb = armObj.reachable.bbox_torso_m;
+            const keys = ['x', 'y', 'z'];
+            const rx = (bb[keys[v.ix]][1] - bb[keys[v.ix]][0]) / 2;
+            const ry = (bb[keys[v.iy]][1] - bb[keys[v.iy]][0]) / 2;
+            const mx = (bb[keys[v.ix]][0] + bb[keys[v.ix]][1]) / 2;
+            const my = (bb[keys[v.iy]][0] + bb[keys[v.iy]][1]) / 2;
+            const [ex, ey] = toPx(mx, my);
+
+            ctx.fillStyle = side === 'left' ? 'rgba(148, 163, 184, 0.10)' : 'rgba(56, 189, 248, 0.08)';
+            ctx.strokeStyle = side === 'left' ? 'rgba(245, 158, 11, 0.35)' : 'rgba(56, 189, 248, 0.35)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.ellipse(ex, ey, rx * scale, ry * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+
+          // 2. 繪製 IK 點雲層
+          const drawPoints = (pts, color, radius) => {
+            if (!Array.isArray(pts)) return;
+            ctx.fillStyle = color;
+            for (let i = 0; i < pts.length; i++) {
+              const pt = pts[i];
+              const [px, py] = toPx(pt[v.ix], pt[v.iy]);
+              ctx.beginPath();
+              ctx.arc(px, py, radius, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          };
+
+          const ik = armObj.controllable_ik || {};
+          if (ik.position_only) drawPoints(ik.position_only.points, 'rgba(16, 185, 129, 0.35)', 2.0);
+          if (ik.downward_grasp) drawPoints(ik.downward_grasp.points, 'rgba(56, 189, 248, 0.72)', 2.5);
+          if (ik.forward_grasp) drawPoints(ik.forward_grasp.points, 'rgba(245, 158, 11, 0.88)', 2.8);
+
+          // 3. 肩部原點標記
+          const shCoords = [0, shY, 0];
+          const [sx, sy] = toPx(shCoords[v.ix], shCoords[v.iy]);
+          ctx.fillStyle = side === 'left' ? '#facc15' : '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(sx, sy, 4, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // 標題與軸標籤
+        ctx.fillStyle = '#f1f5f9';
+        ctx.font = 'bold 11px Inter, Noto Sans TC, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(v.title, cx, oy + 22);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '10px JetBrains Mono, monospace';
+        ctx.fillText(v.xLabel, cx, oy + cellH - 12);
+
+        ctx.save();
+        ctx.translate(ox + 18, cy);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText(v.yLabel, 0, 0);
+        ctx.restore();
+      });
+    }
+
+    function bindOrthoHoverEvent() {
+      const canvas = document.getElementById('ortho-canvas');
+      if (!canvas) return;
+      canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        for (const box of orthoHitBoxes) {
+          if (mx >= box.x0 && mx <= box.x0 + box.w && my >= box.y0 && my <= box.y0 + box.h) {
+            const wx = (mx - box.cx) / box.scale;
+            const wy = (box.cy - my) / box.scale;
+            const axisNames = ['X', 'Y', 'Z'];
+            document.getElementById('ortho-cursor-readout').textContent =
+              `${box.view.title.split(' ')[0]} · ${axisNames[box.view.ix]}=${wx.toFixed(3)}m, ${axisNames[box.view.iy]}=${wy.toFixed(3)}m`;
+            return;
+          }
+        }
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 7. Z 高度切面圖與 7-DoF 關節限位條渲染
+     * ============================================================================
+     */
+    function renderZSliceAndJointLimits() {
+      const targetSide = activeArm === 'right' ? 'right' : 'left';
+      const armObj = targetSide === 'left' ? reportData.left_arm : reportData.right_arm;
+      const slices = (armObj && armObj.reachable && armObj.reachable.z_slices) || [];
+
+      const slider = document.getElementById('z-slice-slider');
+      slider.max = Math.max(0, slices.length - 1);
+      const idx = Math.min(parseInt(slider.value, 10) || 0, Math.max(0, slices.length - 1));
+      const sl = slices[idx];
+
+      if (sl) {
+        document.getElementById('z-slice-label').textContent = `Z = ${sl.z_m >= 0 ? '+' : ''}${sl.z_m.toFixed(2)} m`;
+        document.getElementById('slice-x-range').textContent = `[${sl.x_range_m[0].toFixed(3)}, ${sl.x_range_m[1].toFixed(3)}]`;
+        document.getElementById('slice-y-range').textContent = `[${sl.y_range_m[0].toFixed(3)}, ${sl.y_range_m[1].toFixed(3)}]`;
+        document.getElementById('slice-r-range').textContent = `${sl.r_xy_min_m.toFixed(3)} ~ ${sl.r_xy_max_m.toFixed(3)} m`;
+
+        const canvas = document.getElementById('z-slice-canvas');
+        const parent = canvas.parentElement;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const size = Math.min(parent.clientWidth, parent.clientHeight);
+        if (size > 0) {
+          canvas.width = size * dpr;
+          canvas.height = size * dpr;
+          const ctx = canvas.getContext('2d');
+          ctx.scale(dpr, dpr);
+
+          ctx.fillStyle = '#090e1a';
+          ctx.fillRect(0, 0, size, size);
+
+          const cx = size / 2;
+          const cy = size / 2;
+          const scale = (size * 0.42) / 0.70;
+          const toPx = (x, y) => [cx + x * scale, cy - y * scale];
+
+          // 網格與軸線
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 1;
+          for (let g = -0.6; g <= 0.6 + 1e-6; g += 0.2) {
+            const [x1, y1] = toPx(g, -0.68);
+            const [x2, y2] = toPx(g, 0.68);
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+            const [x3, y3] = toPx(-0.68, g);
+            const [x4, y4] = toPx(0.68, g);
+            ctx.beginPath(); ctx.moveTo(x3, y3); ctx.lineTo(x4, y4); ctx.stroke();
+          }
+
+          const shY = (targetSide === 'left' ? 1 : -1) * (reportData.link_lengths.W / 2);
+          const [sx, sy] = toPx(0, shY);
+
+          // 外半徑圓環
+          ctx.fillStyle = targetSide === 'left' ? 'rgba(245, 158, 11, 0.22)' : 'rgba(56, 189, 248, 0.22)';
+          ctx.strokeStyle = targetSide === 'left' ? '#f59e0b' : '#38bdf8';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(sx, sy, sl.r_xy_max_m * scale, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // 內孔奇異圈
+          if (sl.r_xy_min_m > 0.005) {
+            ctx.fillStyle = '#090e1a';
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(sx, sy, sl.r_xy_min_m * scale, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+
+          // 實際 XY 包絡矩形框
+          const [bxMin, byMax] = toPx(sl.x_range_m[0], sl.y_range_m[1]);
+          const [bxMax, byMin] = toPx(sl.x_range_m[1], sl.y_range_m[0]);
+          ctx.strokeStyle = '#a855f7';
+          ctx.setLineDash([4, 4]);
+          ctx.strokeRect(bxMin, byMax, bxMax - bxMin, byMin - byMax);
+          ctx.setLineDash([]);
+
+          // 軀幹與肩心標記
+          const [tx, ty] = toPx(0, 0);
+          ctx.fillStyle = '#94a3b8';
+          ctx.beginPath(); ctx.arc(tx, ty, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath(); ctx.arc(sx, sy, 4, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // 渲染 7-DoF 關節物理限位長條圖
+      const barsContainer = document.getElementById('joint-limits-bars');
+      const limits = (reportData.joint_limits_deg && reportData.joint_limits_deg[targetSide]) || [];
+      const jointLabels = [
+        'J1 肩俯仰 (Y)',
+        'J2 肩外展 (X)',
+        'J3 臂自轉 (Z)',
+        'J4 肘俯仰 (Y)',
+        'J5 前臂轉 (Z)',
+        'J6 腕俯仰 (Y)',
+        'J7 腕側擺 (X)',
+      ];
+      barsContainer.innerHTML = '';
+      limits.forEach(([minDeg, maxDeg], idx) => {
+        const leftPct = ((minDeg + 190) / 380) * 100;
+        const widthPct = Math.max(2, ((maxDeg - minDeg) / 380) * 100);
+        const row = document.createElement('div');
+        row.className = 'text-[11px] font-mono';
+        row.innerHTML = `
+          <div class="flex justify-between text-slate-300 mb-1">
+            <span class="font-sans font-medium">${jointLabels[idx] || 'J' + (idx + 1)}</span>
+            <span class="text-slate-400">[${minDeg}°, ${maxDeg}°] · 跨度 ${(maxDeg - minDeg).toFixed(0)}°</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-900 rounded-full relative overflow-hidden border border-slate-800">
+            <div class="absolute top-0 bottom-0 bg-gradient-to-r from-sky-500 to-amber-400 rounded-full"
+                 style="left: ${leftPct}%; width: ${widthPct}%;"></div>
+          </div>
+        `;
+        barsContainer.appendChild(row);
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 8. 右側儀表板指標、XYZ 邊界表與六向極限列表更新
+     * ============================================================================
+     */
+    function updateSidebarMetrics() {
+      const targetSide = activeArm === 'right' ? 'right' : 'left';
+      const armObj = targetSide === 'left' ? reportData.left_arm : reportData.right_arm;
+      if (!armObj) return;
+
+      const reach = armObj.reachable || {};
+      const ik = armObj.controllable_ik || {};
+
+      // 1. 更新頂部參數摘要
+      const ll = reportData.link_lengths || {};
+      document.getElementById('dataset-subtitle').textContent =
+        `樣本數 N=${(reach.num_samples || 0).toLocaleString()} · W=${ll.W}m, L1=${ll.L1}m, L2=${ll.L2}m, L3=${ll.L3}m, J1=±${ll.J1_cant_deg}°`;
+
+      // 2. 更新 KPI 卡片
+      document.getElementById('kpi-reach-vol').textContent = `${(reach.reachable_volume_liters || 0).toFixed(2)} L`;
+      if (Array.isArray(reach.measured_radial_range_m)) {
+        document.getElementById('kpi-radial-range').textContent =
+          `徑向: ${reach.measured_radial_range_m[0].toFixed(3)} ~ ${reach.measured_radial_range_m[1].toFixed(3)} m`;
+      }
+
+      if (ik.position_only) {
+        document.getElementById('kpi-pos-vol').textContent = `${ik.position_only.controllable_volume_liters.toFixed(2)} L`;
+        document.getElementById('kpi-pos-rate').textContent =
+          `收斂網格: ${ik.position_only.converged_count} / ${ik.position_only.candidate_count}`;
+      }
+      if (ik.forward_grasp) {
+        document.getElementById('kpi-fwd-vol').textContent = `${ik.forward_grasp.controllable_volume_liters.toFixed(2)} L`;
+        document.getElementById('kpi-fwd-manip').textContent = `6D 靈巧度: ${ik.forward_grasp.mean_manipulability_6d}`;
+      }
+      if (ik.downward_grasp) {
+        document.getElementById('kpi-dwn-vol').textContent = `${ik.downward_grasp.controllable_volume_liters.toFixed(2)} L`;
+        document.getElementById('kpi-dwn-manip').textContent = `6D 靈巧度: ${ik.downward_grasp.mean_manipulability_6d}`;
+      }
+
+      // 3. 更新 XYZ 包絡邊界表格
+      const detailKey = document.getElementById('ik-mode-detail-select').value;
+      const selIk = ik[detailKey] || {};
+      const fmtRange = (arr) => (arr ? `[${arr[0].toFixed(2)}, ${arr[1].toFixed(2)}]` : '--');
+
+      const rows = [
+        { label: '全可達 {Torso}', bb: reach.bbox_torso_m, cls: 'text-amber-300' },
+        { label: '全可達 {Shoulder}', bb: reach.bbox_shoulder_m, cls: 'text-slate-300' },
+        { label: 'IK 可控範圍', bb: selIk.controllable_bbox_torso_m, cls: 'text-emerald-300' },
+        { label: '黃金高靈巧區', bb: selIk.sweet_spot_bbox_torso_m, cls: 'text-purple-300 font-semibold' },
+      ];
+
+      const tbody = document.getElementById('bbox-comparison-tbody');
+      tbody.innerHTML = '';
+      rows.forEach((r) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-1.5 px-2.5 font-sans ${r.cls}">${r.label}</td>
+          <td class="py-1.5 px-2">${r.bb ? fmtRange(r.bb.x) : '--'}</td>
+          <td class="py-1.5 px-2">${r.bb ? fmtRange(r.bb.y) : '--'}</td>
+          <td class="py-1.5 px-2">${r.bb ? fmtRange(r.bb.z) : '--'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // 4. 更新六向極限邊界互動列表
+      const extContainer = document.getElementById('extremes-list-container');
+      extContainer.innerHTML = '';
+      const extremes = reach.extremes || {};
+      Object.entries(extremes).forEach(([extName, extInfo]) => {
+        const [x, y, z] = extInfo.xyz_torso_m;
+        const btn = document.createElement('button');
+        btn.className =
+          'w-full text-left bg-slate-950/90 hover:bg-slate-800/90 border border-slate-800 hover:border-rose-400/50 rounded-xl p-2.5 transition group';
+        btn.innerHTML = `
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="font-bold text-slate-200 group-hover:text-rose-300">${extName}</span>
+            <span class="font-mono text-[11px] text-amber-300">
+              (${x >= 0 ? '+' : ''}${x.toFixed(3)}, ${y >= 0 ? '+' : ''}${y.toFixed(3)}, ${z >= 0 ? '+' : ''}${z.toFixed(3)}) m
+            </span>
+          </div>
+          <div class="text-[10px] font-mono text-slate-400 truncate">
+            q(deg): [${extInfo.q_deg.map((v) => v.toFixed(1)).join(', ')}]
+          </div>
+        `;
+        btn.onclick = () => previewExtremePose(targetSide, extName, extInfo);
+        extContainer.appendChild(btn);
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 9. 視圖切換、手臂切換與 JSON 檔案讀取處理
+     * ============================================================================
+     */
+    function switchMainView(viewName) {
+      currentMainView = viewName;
+      ['3d', '2d', 'slice'].forEach((v) => {
+        const wrapper = document.getElementById(`view-${v}-wrapper`);
+        const tab = document.getElementById(`tab-view-${v}`);
+        if (v === viewName) {
+          wrapper.classList.remove('hidden');
+          if (v === '2d') wrapper.classList.add('flex');
+          tab.className = 'px-2.5 py-1 rounded-lg bg-sky-600 text-white font-semibold transition';
+        } else {
+          wrapper.classList.add('hidden');
+          wrapper.classList.remove('flex');
+          tab.className = 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-slate-100 font-medium transition';
+        }
+      });
+
+      if (viewName === '2d') renderOrthographicProjections();
+      if (viewName === 'slice') renderZSliceAndJointLimits();
+      if (viewName === '3d') handleWindowResize();
+    }
+
+    function selectActiveArm(arm) {
+      activeArm = arm;
+      ['left', 'right', 'both'].forEach((a) => {
+        const btn = document.getElementById(`btn-arm-${a}`);
+        if (a === arm) {
+          btn.className =
+            a === 'left'
+              ? 'py-2 px-2 rounded-lg text-xs font-semibold transition bg-amber-500/20 text-amber-300 border border-amber-400/50'
+              : a === 'right'
+                ? 'py-2 px-2 rounded-lg text-xs font-semibold transition bg-sky-500/20 text-sky-300 border border-sky-400/50'
+                : 'py-2 px-2 rounded-lg text-xs font-semibold transition bg-purple-500/20 text-purple-300 border border-purple-400/50';
+        } else {
+          btn.className = 'py-2 px-2 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-slate-200 border border-transparent';
+        }
+      });
+
+      rebuild3DWorkspaceVisuals();
+      updateSidebarMetrics();
+      if (currentMainView === '2d') renderOrthographicProjections();
+      if (currentMainView === 'slice') renderZSliceAndJointLimits();
+    }
+
+    function loadJsonReportObject(parsed, sourceName = 'workspace_report.json') {
+      if (!parsed || (!parsed.left_arm && !parsed.right_arm)) {
+        showToast('JSON 格式不符：缺少 left_arm 或 right_arm 欄位');
+        return;
+      }
+      reportData = parsed;
+      rebuild3DWorkspaceVisuals();
+      updateSidebarMetrics();
+      if (currentMainView === '2d') renderOrthographicProjections();
+      if (currentMainView === 'slice') renderZSliceAndJointLimits();
+      showToast(`已成功載入 ${sourceName}`);
+    }
+
+    function bindFileAndLayerEvents() {
+      // 檔案選擇器
+      document.getElementById('json-file-input').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            loadJsonReportObject(parsed, file.name);
+          } catch (err) {
+            showToast(`JSON 解析錯誤: ${err.message}`);
+          }
+        };
+        reader.readAsText(file, 'utf-8');
+      });
+
+      // 全域拖放 JSON 檔案支援
+      const dropOverlay = document.getElementById('drop-overlay');
+      window.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropOverlay.classList.remove('hidden');
+        dropOverlay.classList.add('flex');
+      });
+      window.addEventListener('dragleave', (e) => {
+        if (e.relatedTarget === null) {
+          dropOverlay.classList.add('hidden');
+          dropOverlay.classList.remove('flex');
+        }
+      });
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropOverlay.classList.add('hidden');
+        dropOverlay.classList.remove('flex');
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            loadJsonReportObject(parsed, file.name);
+          } catch (err) {
+            showToast(`JSON 解析錯誤: ${err.message}`);
+          }
+        };
+        reader.readAsText(file, 'utf-8');
+      });
+
+      // 圖層核取方塊
+      ['layer-hull', 'layer-ik-pos', 'layer-ik-fwd', 'layer-ik-dwn', 'layer-sweetspot', 'layer-extremes'].forEach((id) => {
+        document.getElementById(id).addEventListener('change', rebuild3DWorkspaceVisuals);
+      });
+
+      // Z 切面滑桿
+      document.getElementById('z-slice-slider').addEventListener('input', renderZSliceAndJointLimits);
+    }
+
+    function setCameraPreset(preset) {
+      if (preset === 'top') {
+        controls.target.set(0.05, 0.0, 0.0);
+        camera.position.set(0.05, 1.85, 0.001);
+      } else if (preset === 'side') {
+        controls.target.set(0.05, -0.05, 0.0);
+        camera.position.set(0.05, -0.05, 1.85);
+      } else if (preset === 'front') {
+        controls.target.set(0.0, -0.05, 0.0);
+        camera.position.set(1.85, -0.05, 0.0);
+      } else {
+        controls.target.set(0.05, -0.05, 0.0);
+        camera.position.set(1.45, 0.35, 0.85);
+      }
+      controls.update();
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast-msg');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2600);
+    }
+
+    function handleWindowResize() {
+      const container = document.getElementById('three-canvas-container');
+      if (container && renderer && camera) {
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        if (w > 0 && h > 0) {
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        }
+      }
+      if (currentMainView === '2d') renderOrthographicProjections();
+      if (currentMainView === 'slice') renderZSliceAndJointLimits();
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      if (armPoseAnim.active) {
+        const t = Math.min((now - armPoseAnim.startTime) / armPoseAnim.duration, 1.0);
+        const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        const qInterp = armPoseAnim.startQ.map((s, i) => s + (armPoseAnim.targetQ[i] - s) * ease);
+
+        if (armPoseAnim.side === 'left') {
+          armPoseAnim.currentLeftQ = qInterp;
+          applyJointAnglesToSkeleton('left', qInterp);
+        } else {
+          armPoseAnim.currentRightQ = qInterp;
+          applyJointAnglesToSkeleton('right', qInterp);
+        }
+        if (t >= 1.0) armPoseAnim.active = false;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      initThreeScene();
+      bindFileAndLayerEvents();
+      bindOrthoHoverEvent();
+      rebuild3DWorkspaceVisuals();
+      updateSidebarMetrics();
+      requestAnimationFrame(animate);
+
+      // 若同目錄下透過 HTTP 伺服器提供 workspace_report.json，自動嘗試載入完整報告
+      if (window.location.protocol !== 'file:') {
+        fetch('workspace_report.json')
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (data && (data.left_arm || data.right_arm)) {
+              loadJsonReportObject(data, 'workspace_report.json (自動載入)');
+            }
+          })
+          .catch(() => {});
+      }
+    };
+  </script>
+</body>
+</html>
