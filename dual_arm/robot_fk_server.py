@@ -21,13 +21,23 @@ import os
 import threading
 import time
 from typing import Dict, List, Optional, Sequence, Tuple
-from flask import Flask, Response, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request, send_from_directory
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, template_folder=BASE_DIR)
 
+
+@app.after_request
+def add_cors_headers(response: Response) -> Response:
+    """允許跨來源網頁 (如本地直接開啟的 workspace_visualizer.html) 呼叫 API"""
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    return response
+
+
 # ============================================================================
-# 1. 伺服器全局變量：左右臂 7-DoF 電機位置與幾何參數
+# 1. 全局電機目標位置狀態與實體關節限位定義
 # ============================================================================
 state_lock = threading.Lock()
 
@@ -57,20 +67,20 @@ LAST_TRANSITION_DURATION_MS: int = 650
 # 左右臂物理關節活動範圍限位 (單位: 度 deg)
 JOINT_LIMITS_DEG: Dict[str, List[Tuple[float, float]]] = {
     "left": [
-        (-180.0, 45.0),   # J1 肩俯仰 (Y)
-        (-10.0, 190.0),   # J2 肩外展 (X, +Y側)
-        (-90.0, 90.0),    # J3 臂自轉 (Z)
-        (-135.0, 0.0),    # J4 肘俯仰 (Y)
-        (-90.0, 90.0),    # J5 前臂轉 (Z)
+        (-125.0, 45.0),   # J1 肩俯仰 (Y)
+        (0.0, 145.0),     # J2 肩外展 (X, +Y側)
+        (-85.0, 85.0),    # J3 臂自轉 (Z)
+        (-130.0, 0.0),    # J4 肘俯仰 (Y)
+        (-85.0, 85.0),    # J5 前臂轉 (Z)
         (-40.0, 40.0),    # J6 腕俯仰 (Y)
         (-45.0, 45.0),    # J7 腕側擺 (X)
     ],
     "right": [
-        (-180.0, 45.0),   # J1 肩俯仰 (Y)
-        (-190.0, 10.0),   # J2 肩外展 (X, -Y側)
-        (-90.0, 90.0),    # J3 臂自轉 (Z)
-        (-135.0, 0.0),    # J4 肘俯仰 (Y)
-        (-90.0, 90.0),    # J5 前臂轉 (Z)
+        (-125.0, 45.0),   # J1 肩俯仰 (Y)
+        (-145.0, 0.0),    # J2 肩外展 (X, -Y側)
+        (-85.0, 85.0),    # J3 臂自轉 (Z)
+        (-130.0, 0.0),    # J4 肘俯仰 (Y)
+        (-85.0, 85.0),    # J5 前臂轉 (Z)
         (-40.0, 40.0),    # J6 腕俯仰 (Y)
         (-45.0, 45.0),    # J7 腕側擺 (X)
     ],
@@ -594,6 +604,21 @@ def api_set_end_effector_pose() -> Tuple[Response, int]:
 def index() -> str:
     """透過 render_template 回傳外部 3D 正向運動學視覺化網頁模板"""
     return render_template("humanoid_7dof_fk_3d.html")
+
+
+@app.route("/workspace", methods=["GET"])
+def workspace_page() -> str:
+    """提供活動範圍 JSON 可視化分析器前端頁面"""
+    return render_template("workspace_visualizer.html")
+
+
+@app.route("/workspace_report.json", methods=["GET"])
+def workspace_report_file() -> Tuple[Response, int]:
+    """若同目錄存在 workspace_report.json，直接提供給前端分析器自動載入"""
+    report_path = os.path.join(BASE_DIR, "workspace_report.json")
+    if os.path.isfile(report_path):
+        return send_from_directory(BASE_DIR, "workspace_report.json"), 200
+    return jsonify({"status": "not_found", "message": "尚未產生 workspace_report.json"}), 404
 
 
 @app.route("/api/state", methods=["GET"])
