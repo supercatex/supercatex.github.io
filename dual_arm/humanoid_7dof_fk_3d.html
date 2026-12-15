@@ -321,18 +321,19 @@
         </div>
       </section>
 
-      <!-- 2. 非對稱雙臂預設動作與異步連續演示 -->
+      <!-- 2. 非對稱雙臂預設動作與外接 JSON 連續演示 -->
       <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
         <div class="flex items-center justify-between mb-3">
           <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
             <span class="w-1.5 h-4 bg-sky-400 rounded-full"></span>
-            非對稱雙臂預設動作與異步演示
+            非對稱雙臂預設動作與外接 JSON 連續演示
           </h2>
           <button onclick="resetBothArms()" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 hover:text-sky-300 font-medium border border-slate-700 transition">
             雙臂全部歸零
           </button>
         </div>
-        <div class="grid grid-cols-2 gap-2">
+
+        <div class="grid grid-cols-2 gap-2 mb-3">
           <button onclick="applyAsymmetricPreset('zero')" class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/70 text-left transition group">
             <div class="text-xs font-semibold text-slate-100 group-hover:text-sky-300">雙臂歸零</div>
             <div class="text-[10px] font-mono text-slate-400 mt-0.5">左/右臂皆沿 -Z 垂放</div>
@@ -349,15 +350,72 @@
             <div class="text-xs font-semibold text-slate-100 group-hover:text-amber-300">左高舉斜伸 / 右前伸抓取</div>
             <div class="text-[10px] font-mono text-slate-400 mt-0.5">左 J1:-120°,J2:115° | 右 J1:-85°</div>
           </button>
-          <button id="btn-async-demo" onclick="toggleAsyncDemo()" class="col-span-2 p-2.5 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/50 text-left transition flex items-center justify-between">
-            <div>
-              <div class="text-xs font-semibold text-purple-300 flex items-center gap-2">
-                <span id="demo-dot" class="w-2 h-2 rounded-full bg-purple-400"></span>
-                雙臂異步連續演示 (Async Dual-Arm Demo)
-              </div>
-              <div class="text-[10px] text-purple-200/75 mt-0.5">雙臂前側方安全區異步巡航 · 肘腕協調屈伸與 J6∈[-36°,36°] 四連桿推拉</div>
+        </div>
+
+        <!-- 外接 JSON 連續動作庫面板 -->
+        <div class="bg-purple-950/25 border border-purple-400/40 rounded-xl p-3 flex flex-col gap-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-bold text-purple-200">外接 JSON 動作檔：</span>
+              <span id="json-source-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 text-purple-300 border border-purple-400/30">
+                dual_arm_motions.json
+              </span>
             </div>
-            <span id="demo-status-badge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-400/40 shrink-0 ml-2">
+            <div class="flex items-center gap-1.5">
+              <input id="json-file-input" type="file" accept=".json,application/json" class="hidden" onchange="handleExternalJsonUpload(event)" />
+              <button type="button" onclick="document.getElementById('json-file-input').click()"
+                class="text-[10px] px-2 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/35 text-purple-200 border border-purple-400/40 font-medium transition">
+                匯入 JSON 檔
+              </button>
+              <button type="button" onclick="loadDefaultMotionsJson(true)" title="重新從同目錄讀取 dual_arm_motions.json"
+                class="text-[10px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                重載預設
+              </button>
+            </div>
+          </div>
+
+          <!-- 切換不同動作組下拉選單 -->
+          <div class="flex flex-col gap-1">
+            <label for="motion-select" class="text-[10px] text-purple-200/80 font-medium">選擇連續演示動作：</label>
+            <select id="motion-select" onchange="onMotionSelectionChange()"
+              class="w-full bg-slate-950 border border-purple-400/40 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-100 focus:outline-none focus:border-purple-400">
+            </select>
+          </div>
+
+          <!-- 播放速度倍率、循環模式與匯出當前關鍵幀 -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div class="flex items-center gap-2">
+              <label for="demo-speed-select" class="text-slate-400">速度:</label>
+              <select id="demo-speed-select" onchange="onDemoSpeedChange()"
+                class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-0.5 text-[11px] font-mono text-purple-200 focus:outline-none focus:border-purple-400">
+                <option value="0.5">0.5x</option>
+                <option value="1" selected>1.0x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2.0x</option>
+              </select>
+              <label class="flex items-center gap-1.5 cursor-pointer select-none text-slate-300">
+                <input id="demo-loop-checkbox" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-purple-400 focus:ring-0" />
+                <span>循環播放</span>
+              </label>
+            </div>
+            <button type="button" onclick="copyCurrentPoseAsJsonKeyframe()" title="將目前雙臂關節角度複製為 JSON 關鍵幀片段"
+              class="text-[10px] px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-400/30 transition">
+              複製當前 JSON 關鍵幀
+            </button>
+          </div>
+
+          <!-- 啟動/停止連續演示主按鈕 -->
+          <button id="btn-async-demo" onclick="toggleAsyncDemo()" class="w-full p-2.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/50 text-left transition flex items-center justify-between">
+            <div class="min-w-0 pr-2">
+              <div class="text-xs font-semibold text-purple-200 flex items-center gap-2">
+                <span id="demo-dot" class="w-2 h-2 rounded-full bg-purple-400 shrink-0"></span>
+                <span id="demo-btn-title" class="truncate">雙臂異步連續演示 (JSON 驅動)</span>
+              </div>
+              <div id="demo-motion-desc" class="text-[10px] text-purple-200/75 mt-0.5 line-clamp-2">
+                雙臂前側方安全區異步巡航 · 肘腕協調屈伸與 J6∈[-36°,36°] 四連桿推拉
+              </div>
+            </div>
+            <span id="demo-status-badge" class="text-[11px] font-mono px-2.5 py-1 rounded bg-purple-500/25 text-purple-200 border border-purple-400/40 shrink-0">
               啟動
             </span>
           </button>
@@ -597,9 +655,96 @@
       pushToServer: true,
     };
 
+    // 外接 JSON 連續動作庫狀態 (自動讀取 dual_arm_motions.json，亦支援 file:// 離線備援與手動匯入外部 .json)
+    const FALLBACK_MOTIONS_JSON = {
+      schema_version: '1.0',
+      description: '雙臂 7-DoF 人形機器人外部連續動作設定檔 (角度單位預設為度 deg)',
+      default_motion_id: 'async_safe_cruise',
+      motions: [
+        {
+          id: 'async_safe_cruise',
+          name: '雙臂前側方安全區異步巡航 (預設諧波軌跡)',
+          description: '雙臂於前側方安全作業區異步連續擺動，協調肘腕屈伸與 J6∈[-36°,36°] 四連桿推拉',
+          type: 'harmonic',
+          angle_unit: 'deg',
+          loop: true,
+          left: [
+            { joint: 'J1', offset: -46, amp: 16, freq: 1.15, wave: 'sin', phase_deg: 0 },
+            { joint: 'J2', offset: 42,  amp: 18, freq: 1.15, wave: 'cos', phase_deg: 0 },
+            { joint: 'J3', offset: -16, amp: 14, freq: 0.95, wave: 'sin', phase_deg: 0 },
+            { joint: 'J4', offset: -64, amp: 22, freq: 1.65, wave: 'cos', phase_deg: 0 },
+            { joint: 'J5', offset: 0,   amp: 45, freq: 1.40, wave: 'sin', phase_deg: 0 },
+            { joint: 'J6', offset: 0,   amp: 36, freq: 2.80, wave: 'sin', phase_deg: 0 },
+            { joint: 'J7', offset: 0,   amp: 26, freq: 2.10, wave: 'cos', phase_deg: 0 },
+          ],
+          right: [
+            { joint: 'J1', offset: -42, amp: 18,  freq: 1.05, wave: 'cos', phase_deg: 0 },
+            { joint: 'J2', offset: -38, amp: -18, freq: 1.05, wave: 'sin', phase_deg: 0 },
+            { joint: 'J3', offset: 16,  amp: 14,  freq: 0.85, wave: 'cos', phase_deg: 0 },
+            { joint: 'J4', offset: -60, amp: 24,  freq: 1.45, wave: 'sin', phase_deg: 0 },
+            { joint: 'J5', offset: 0,   amp: 65,  freq: 1.35, wave: 'cos', phase_deg: 0 },
+            { joint: 'J6', offset: 0,   amp: 32,  freq: 2.40, wave: 'cos', phase_deg: 0 },
+            { joint: 'J7', offset: 0,   amp: -24, freq: 1.90, wave: 'sin', phase_deg: 0 },
+          ],
+        },
+        {
+          id: 'welcome_wave_and_serve',
+          name: '雙臂迎賓揮手與前伸托舉 (關鍵幀循環)',
+          description: '左臂高舉側擺揮手，右臂同步於前下方穩定平端托舉並微調腕姿',
+          type: 'keyframes',
+          angle_unit: 'deg',
+          loop: true,
+          easing: 'cosine',
+          keyframes: [
+            { label: '起始展開預備', duration: 1.1, left_deg: [-75, 42, 10, -78, -10, 15, -10], right_deg: [-42, -22, 0, -88, 0, 18, 0] },
+            { label: '左臂外擺揮手 / 右臂前伸', duration: 0.75, left_deg: [-88, 62, 18, -62, -15, 28, -22], right_deg: [-54, -26, -8, -76, 12, 24, 10] },
+            { label: '左臂內收揮手 / 右臂微收', duration: 0.75, left_deg: [-82, 34, 6, -86, -5, -18, 20], right_deg: [-38, -18, 6, -94, -10, 12, -10] },
+            { label: '左臂再次外擺 / 右臂平舉', duration: 0.75, left_deg: [-90, 64, 16, -64, -12, 26, -20], right_deg: [-48, -24, 0, -82, 0, 20, 0] },
+          ],
+        },
+        {
+          id: 'four_bar_wrist_demo',
+          name: '前臂四連桿 J6 推拉與腕部協調測試',
+          description: '雙臂抬至胸前視野最佳區，展示雙平行推拉四連桿與 J5/J6/J7 聯動',
+          type: 'keyframes',
+          angle_unit: 'deg',
+          loop: true,
+          easing: 'cosine',
+          keyframes: [
+            { label: '抬臂至前側觀察位', duration: 1.1, left_deg: [-55, 36, -15, -85, 0, -35, 0], right_deg: [-55, -36, 15, -85, 0, 35, 0] },
+            { label: '四連桿正向推拉 + 前臂外旋', duration: 0.9, left_deg: [-55, 38, -10, -80, 45, 36, 25], right_deg: [-55, -38, 10, -80, -45, -36, -25] },
+            { label: '四連桿反向推拉 + 前臂內旋', duration: 0.9, left_deg: [-50, 32, -20, -90, -45, -36, -25], right_deg: [-50, -32, 20, -90, 45, 36, 25] },
+            { label: '中位回歸過渡', duration: 0.8, left_deg: [-55, 36, -15, -85, 0, 0, 0], right_deg: [-55, -36, 15, -85, 0, 0, 0] },
+          ],
+        },
+        {
+          id: 'alternating_arc_sweep',
+          name: '雙臂前側交替畫弧巡航',
+          description: '左右臂前後交替伸展與回收，全程保持於軀幹前側安全工作空間',
+          type: 'keyframes',
+          angle_unit: 'deg',
+          loop: true,
+          easing: 'cosine',
+          keyframes: [
+            { label: '左臂前伸 / 右臂後收', duration: 1.2, left_deg: [-72, 28, -12, -45, 25, 20, 15], right_deg: [-25, -32, 15, -95, -25, -15, -12] },
+            { label: '雙臂中位交會', duration: 0.9, left_deg: [-48, 42, -18, -72, 0, 0, 0], right_deg: [-48, -42, 18, -72, 0, 0, 0] },
+            { label: '右臂前伸 / 左臂後收', duration: 1.2, left_deg: [-25, 32, -15, -95, 25, -15, 12], right_deg: [-72, -28, 12, -45, -25, 20, -15] },
+            { label: '雙臂外側展開過渡', duration: 0.9, left_deg: [-45, 55, -10, -65, -20, 18, -10], right_deg: [-45, -55, 10, -65, 20, 18, 10] },
+          ],
+        },
+      ],
+    };
+
+    let loadedMotions = [];
+    let selectedMotionId = 'async_safe_cruise';
+    let demoSpeedMultiplier = 1.0;
+
     // 雙臂異步連續演示狀態
     let asyncDemoActive = false;
     let asyncDemoStartTime = 0;
+    let demoInitialLeftRad = [...qLeft];
+    let demoInitialRightRad = [...qRight];
+    let lastDemoStepLabel = '';
 
     // Flask 後端全局變量雙向同步狀態 (若無後端則自動退回純前端 JS 獨立模式)
     let flaskConnected = false;
@@ -622,6 +767,383 @@
 
     function clampJointLimits(side, qArr) {
       return qArr.map((val, idx) => clampJointAngle(side, idx, val));
+    }
+
+    /**
+     * ============================================================================
+     * 1.2 外接 JSON 動作檔解析、切換與評估引擎
+     * ============================================================================
+     */
+    function normalizeMotionLibrary(rawData) {
+      let rawList = [];
+      let defaultId = null;
+
+      if (Array.isArray(rawData)) {
+        rawList = rawData;
+      } else if (rawData && typeof rawData === 'object') {
+        if (Array.isArray(rawData.motions)) {
+          rawList = rawData.motions;
+          defaultId = rawData.default_motion_id || null;
+        } else if (Array.isArray(rawData.keyframes) || Array.isArray(rawData.left)) {
+          rawList = [rawData];
+        }
+      }
+
+      if (rawList.length === 0) {
+        throw new Error('JSON 中找不到有效的 motions 或 keyframes 陣列');
+      }
+
+      const normalized = rawList.map((m, idx) => {
+        const id = String(m.id || `motion_${idx + 1}`);
+        const name = String(m.name || id);
+        const description = String(m.description || '');
+        const angleUnit = m.angle_unit === 'rad' ? 'rad' : 'deg';
+        const loop = m.loop !== undefined ? Boolean(m.loop) : true;
+        const type = m.type === 'harmonic' || (!Array.isArray(m.keyframes) && Array.isArray(m.left))
+          ? 'harmonic'
+          : 'keyframes';
+
+        if (type === 'harmonic') {
+          if (!Array.isArray(m.left) || m.left.length !== 7 || !Array.isArray(m.right) || m.right.length !== 7) {
+            throw new Error(`動作「${name}」的 harmonic left/right 必須包含 7 個關節參數`);
+          }
+          return { id, name, description, type, angleUnit, loop, left: m.left, right: m.right };
+        }
+
+        if (!Array.isArray(m.keyframes) || m.keyframes.length === 0) {
+          throw new Error(`動作「${name}」缺少 keyframes 關鍵幀資料`);
+        }
+
+        const keyframes = m.keyframes.map((kf, kIdx) => {
+          const leftArr = Array.isArray(kf.left_deg)
+            ? kf.left_deg
+            : Array.isArray(kf.left_rad)
+              ? kf.left_rad
+              : Array.isArray(kf.left)
+                ? kf.left
+                : null;
+          const rightArr = Array.isArray(kf.right_deg)
+            ? kf.right_deg
+            : Array.isArray(kf.right_rad)
+              ? kf.right_rad
+              : Array.isArray(kf.right)
+                ? kf.right
+                : null;
+
+          const unitForFrame = Array.isArray(kf.left_rad) || Array.isArray(kf.right_rad)
+            ? 'rad'
+            : Array.isArray(kf.left_deg) || Array.isArray(kf.right_deg)
+              ? 'deg'
+              : angleUnit;
+
+          if (leftArr && leftArr.length !== 7) {
+            throw new Error(`動作「${name}」第 ${kIdx + 1} 幀左臂角度數量須為 7`);
+          }
+          if (rightArr && rightArr.length !== 7) {
+            throw new Error(`動作「${name}」第 ${kIdx + 1} 幀右臂角度數量須為 7`);
+          }
+
+          return {
+            label: String(kf.label || `關鍵幀 #${kIdx + 1}`),
+            duration: Math.max(0.05, Number(kf.duration ?? kf.duration_s ?? 1.0) || 1.0),
+            easing: String(kf.easing || m.easing || 'cosine'),
+            leftRad: leftArr
+              ? leftArr.map((v) => (unitForFrame === 'rad' ? Number(v) : (Number(v) * Math.PI) / 180))
+              : null,
+            rightRad: rightArr
+              ? rightArr.map((v) => (unitForFrame === 'rad' ? Number(v) : (Number(v) * Math.PI) / 180))
+              : null,
+          };
+        });
+
+        return {
+          id,
+          name,
+          description,
+          type: 'keyframes',
+          angleUnit,
+          loop,
+          easing: String(m.easing || 'cosine'),
+          keyframes,
+        };
+      });
+
+      return { motions: normalized, defaultId };
+    }
+
+    function applyMotionLibrary(rawData, sourceName, showNotification = false) {
+      const { motions, defaultId } = normalizeMotionLibrary(rawData);
+      loadedMotions = motions;
+
+      const badge = document.getElementById('json-source-badge');
+      if (badge) badge.textContent = sourceName;
+
+      const selectEl = document.getElementById('motion-select');
+      if (selectEl) {
+        selectEl.innerHTML = '';
+        loadedMotions.forEach((m) => {
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          const tag = m.type === 'harmonic' ? '[諧波]' : `[${m.keyframes.length}幀]`;
+          opt.textContent = `${tag} ${m.name}`;
+          selectEl.appendChild(opt);
+        });
+      }
+
+      const targetId =
+        loadedMotions.some((m) => m.id === selectedMotionId)
+          ? selectedMotionId
+          : defaultId && loadedMotions.some((m) => m.id === defaultId)
+            ? defaultId
+            : loadedMotions[0].id;
+
+      selectedMotionId = targetId;
+      if (selectEl) selectEl.value = targetId;
+      syncSelectedMotionUI();
+
+      if (asyncDemoActive) {
+        asyncDemoStartTime = performance.now();
+        demoInitialLeftRad = [...qLeft];
+        demoInitialRightRad = [...qRight];
+        lastDemoStepLabel = '';
+      }
+
+      if (showNotification) {
+        showToast(`已載入 ${sourceName}（共 ${loadedMotions.length} 組連續動作）`);
+      }
+    }
+
+    function getActiveMotion() {
+      return loadedMotions.find((m) => m.id === selectedMotionId) || loadedMotions[0] || null;
+    }
+
+    function syncSelectedMotionUI() {
+      const m = getActiveMotion();
+      if (!m) return;
+      const titleEl = document.getElementById('demo-btn-title');
+      const descEl = document.getElementById('demo-motion-desc');
+      const loopCb = document.getElementById('demo-loop-checkbox');
+      if (titleEl) titleEl.textContent = m.name;
+      if (descEl) {
+        descEl.textContent = m.description || (m.type === 'harmonic'
+          ? '諧波連續軌跡參數模式'
+          : `關鍵幀序列模式（共 ${m.keyframes.length} 個關鍵幀）`);
+      }
+      if (loopCb) loopCb.checked = m.loop;
+    }
+
+    function onMotionSelectionChange() {
+      const selectEl = document.getElementById('motion-select');
+      if (!selectEl) return;
+      selectedMotionId = selectEl.value;
+      syncSelectedMotionUI();
+
+      if (asyncDemoActive) {
+        asyncDemoStartTime = performance.now();
+        demoInitialLeftRad = [...qLeft];
+        demoInitialRightRad = [...qRight];
+        lastDemoStepLabel = '';
+        const m = getActiveMotion();
+        if (m) showToast(`已切換連續動作：${m.name}`);
+      }
+    }
+
+    function onDemoSpeedChange() {
+      const sel = document.getElementById('demo-speed-select');
+      const nextSpeed = sel ? parseFloat(sel.value) : 1.0;
+      if (!Number.isFinite(nextSpeed) || nextSpeed <= 0) return;
+      if (asyncDemoActive) {
+        const now = performance.now();
+        const elapsedScaled = ((now - asyncDemoStartTime) / 1000) * demoSpeedMultiplier;
+        asyncDemoStartTime = now - (elapsedScaled / nextSpeed) * 1000;
+      }
+      demoSpeedMultiplier = nextSpeed;
+    }
+
+    async function loadDefaultMotionsJson(userTriggered = false) {
+      if (window.location.protocol === 'file:') {
+        applyMotionLibrary(FALLBACK_MOTIONS_JSON, 'dual_arm_motions.json (內建)', userTriggered);
+        if (userTriggered) {
+          showToast('目前為本機 file:// 開啟，已載入內建預設動作（可用「匯入 JSON 檔」讀取任意外部 JSON）');
+        }
+        return;
+      }
+
+      try {
+        const res = await fetch('./dual_arm_motions.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        applyMotionLibrary(data, 'dual_arm_motions.json', userTriggered);
+      } catch (err) {
+        applyMotionLibrary(FALLBACK_MOTIONS_JSON, 'dual_arm_motions.json (預設)', false);
+        if (userTriggered) {
+          showToast('同目錄未找到 dual_arm_motions.json，已使用內建預設動作組');
+        }
+      }
+    }
+
+    function handleExternalJsonUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(String(e.target.result || ''));
+          applyMotionLibrary(parsed, file.name, true);
+        } catch (err) {
+          showToast(`JSON 格式錯誤：${err.message}`);
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function copyCurrentPoseAsJsonKeyframe() {
+      const degL = qLeft.map((r) => Number(((r * 180) / Math.PI).toFixed(1)));
+      const degR = qRight.map((r) => Number(((r * 180) / Math.PI).toFixed(1)));
+      const snippetObj = {
+        label: '自訂姿態關鍵幀',
+        duration: 1.0,
+        left_deg: degL,
+        right_deg: degR,
+      };
+      const jsonText = JSON.stringify(snippetObj, null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(jsonText)
+          .then(() => showToast('已複製目前雙臂姿態為 JSON 關鍵幀片段'))
+          .catch(() => fallbackCopyText(jsonText, 'JSON 關鍵幀'));
+      } else {
+        fallbackCopyText(jsonText, 'JSON 關鍵幀');
+      }
+    }
+
+    function applyEasing(u, mode) {
+      const t = Math.max(0, Math.min(1, u));
+      if (mode === 'linear') return t;
+      if (mode === 'cubic') return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      return 0.5 - 0.5 * Math.cos(Math.PI * t); // 預設 cosine C1 平滑緩動
+    }
+
+    function evaluateHarmonicMotion(motion, tSec) {
+      const toRad = (v) => (motion.angleUnit === 'rad' ? v : (v * Math.PI) / 180);
+      const evalSide = (paramsArr, side) =>
+        paramsArr.map((p, idx) => {
+          const offset = Number(p.offset || 0);
+          const amp = Number(p.amp || 0);
+          const freq = Number(p.freq || 1);
+          const phaseRad = ((Number(p.phase_deg || 0)) * Math.PI) / 180;
+          const waveVal = p.wave === 'cos'
+            ? Math.cos(freq * tSec + phaseRad)
+            : Math.sin(freq * tSec + phaseRad);
+          return clampJointAngle(side, idx, toRad(offset + amp * waveVal));
+        });
+
+      return {
+        left: evalSide(motion.left, 'left'),
+        right: evalSide(motion.right, 'right'),
+        stepLabel: '諧波連續軌跡運行中',
+        finished: false,
+      };
+    }
+
+    function evaluateKeyframeMotion(motion, tSec, loopEnabled) {
+      const frames = motion.keyframes;
+      const n = frames.length;
+
+      // 解析每一幀完整目標弧度 (若單幀省略某側則沿用前一幀)
+      const resolvedFrames = [];
+      let prevL = [...demoInitialLeftRad];
+      let prevR = [...demoInitialRightRad];
+      for (let i = 0; i < n; i++) {
+        const curL = frames[i].leftRad ? [...frames[i].leftRad] : [...prevL];
+        const curR = frames[i].rightRad ? [...frames[i].rightRad] : [...prevR];
+        resolvedFrames.push({
+          label: frames[i].label,
+          duration: frames[i].duration,
+          easing: frames[i].easing,
+          left: curL,
+          right: curR,
+        });
+        prevL = curL;
+        prevR = curR;
+      }
+
+      // 階段 0：從啟動當下姿態平滑過渡至第 1 幀 (resolvedFrames[0])
+      const d0 = resolvedFrames[0].duration;
+      if (tSec < d0) {
+        const alpha = applyEasing(tSec / d0, resolvedFrames[0].easing);
+        return {
+          left: demoInitialLeftRad.map((s, i) => clampJointAngle('left', i, s + (resolvedFrames[0].left[i] - s) * alpha)),
+          right: demoInitialRightRad.map((s, i) => clampJointAngle('right', i, s + (resolvedFrames[0].right[i] - s) * alpha)),
+          stepLabel: `過渡至：${resolvedFrames[0].label}`,
+          finished: false,
+        };
+      }
+
+      if (n === 1) {
+        return {
+          left: resolvedFrames[0].left.map((v, i) => clampJointAngle('left', i, v)),
+          right: resolvedFrames[0].right.map((v, i) => clampJointAngle('right', i, v)),
+          stepLabel: resolvedFrames[0].label,
+          finished: !loopEnabled,
+        };
+      }
+
+      // 建立單輪段落表：0->1, 1->2, ..., (n-2)->(n-1)，若循環則加上 (n-1)->0
+      const segments = [];
+      for (let i = 0; i < n - 1; i++) {
+        segments.push({
+          from: resolvedFrames[i],
+          to: resolvedFrames[i + 1],
+          duration: resolvedFrames[i + 1].duration,
+          easing: resolvedFrames[i + 1].easing,
+        });
+      }
+      if (loopEnabled) {
+        segments.push({
+          from: resolvedFrames[n - 1],
+          to: resolvedFrames[0],
+          duration: resolvedFrames[0].duration,
+          easing: resolvedFrames[0].easing,
+        });
+      }
+
+      const cycleDuration = segments.reduce((acc, s) => acc + s.duration, 0);
+      const tAfter = tSec - d0;
+
+      if (!loopEnabled && tAfter >= cycleDuration) {
+        const last = resolvedFrames[n - 1];
+        return {
+          left: last.left.map((v, i) => clampJointAngle('left', i, v)),
+          right: last.right.map((v, i) => clampJointAngle('right', i, v)),
+          stepLabel: `已完成：${last.label}`,
+          finished: true,
+        };
+      }
+
+      let tInCycle = loopEnabled ? (tAfter % cycleDuration) : tAfter;
+      for (let sIdx = 0; sIdx < segments.length; sIdx++) {
+        const seg = segments[sIdx];
+        if (tInCycle <= seg.duration || sIdx === segments.length - 1) {
+          const u = seg.duration > 0 ? tInCycle / seg.duration : 1;
+          const alpha = applyEasing(u, seg.easing);
+          return {
+            left: seg.from.left.map((s, i) => clampJointAngle('left', i, s + (seg.to.left[i] - s) * alpha)),
+            right: seg.from.right.map((s, i) => clampJointAngle('right', i, s + (seg.to.right[i] - s) * alpha)),
+            stepLabel: seg.to.label,
+            finished: false,
+          };
+        }
+        tInCycle -= seg.duration;
+      }
+
+      return {
+        left: [...qLeft],
+        right: [...qRight],
+        stepLabel: '',
+        finished: false,
+      };
     }
 
     /**
@@ -2399,6 +2921,9 @@
         animRight.active = false;
         asyncDemoActive = true;
         asyncDemoStartTime = performance.now();
+        demoInitialLeftRad = [...qLeft];
+        demoInitialRightRad = [...qRight];
+        lastDemoStepLabel = '';
         document.getElementById('demo-status-badge').textContent = '運行中';
         document.getElementById('demo-dot').classList.add('animate-ping');
       }
@@ -2409,6 +2934,7 @@
       asyncDemoActive = false;
       document.getElementById('demo-status-badge').textContent = '啟動';
       document.getElementById('demo-dot').classList.remove('animate-ping');
+      syncSelectedMotionUI();
     }
 
     function setTelemetryFrame(frame) {
@@ -2498,9 +3024,9 @@
         textarea.select();
         document.execCommand('copy');
         document.body.removeChild(textarea);
-        showToast(`已複製${armLabel} 4×4 齊次變換矩陣至剪貼簿`);
+        showToast(`已複製${armLabel}至剪貼簿`);
       } catch (err) {
-        showToast('複製失敗，請手動選取表格數值');
+        showToast('複製失敗，請手動選取複製');
       }
     }
 
@@ -2708,31 +3234,35 @@
         if (animRight.pushToServer) shouldPushToServer = true;
       }
 
-      // 3. 雙臂異步連續演示 (前側方安全作業區巡航，末端與頭部保持充足安全距離)
+      // 3. 外接 JSON 驅動的雙臂異步連續演示 (支援 harmonic 諧波與 keyframes 關鍵幀序列)
       if (asyncDemoActive) {
-        const tSec = (now - asyncDemoStartTime) / 1000;
-        const deg = (d) => (d * Math.PI) / 180;
+        const motion = getActiveMotion();
+        if (motion) {
+          const tSec = ((now - asyncDemoStartTime) / 1000) * demoSpeedMultiplier;
+          const loopCb = document.getElementById('demo-loop-checkbox');
+          const loopEnabled = loopCb ? loopCb.checked : motion.loop;
 
-        // 左臂 (+Y 側)：前側方圓弧巡航 + 肘腕協調屈伸 + J6 雙平行四連桿推拉
-        qLeft[0] = clampJointAngle('left', 0, deg(-46 + 16 * Math.sin(tSec * 1.15)));
-        qLeft[1] = clampJointAngle('left', 1, deg(42 + 18 * Math.cos(tSec * 1.15)));
-        qLeft[2] = clampJointAngle('left', 2, deg(-16 + 14 * Math.sin(tSec * 0.95)));
-        qLeft[3] = clampJointAngle('left', 3, deg(-64 + 22 * Math.cos(tSec * 1.65)));
-        qLeft[4] = clampJointAngle('left', 4, deg(45 * Math.sin(tSec * 1.4)));
-        qLeft[5] = clampJointAngle('left', 5, deg(36 * Math.sin(tSec * 2.8)));
-        qLeft[6] = clampJointAngle('left', 6, deg(26 * Math.cos(tSec * 2.1)));
+          const evalRes = motion.type === 'harmonic'
+            ? evaluateHarmonicMotion(motion, tSec)
+            : evaluateKeyframeMotion(motion, tSec, loopEnabled);
 
-        // 右臂 (-Y 側)：異步節拍前側擺動 + 前臂自轉 + 腕部四連桿推拉
-        qRight[0] = clampJointAngle('right', 0, deg(-42 + 18 * Math.cos(tSec * 1.05)));
-        qRight[1] = clampJointAngle('right', 1, deg(-38 - 18 * Math.sin(tSec * 1.05)));
-        qRight[2] = clampJointAngle('right', 2, deg(16 + 14 * Math.cos(tSec * 0.85)));
-        qRight[3] = clampJointAngle('right', 3, deg(-60 + 24 * Math.sin(tSec * 1.45)));
-        qRight[4] = clampJointAngle('right', 4, deg(65 * Math.cos(tSec * 1.35)));
-        qRight[5] = clampJointAngle('right', 5, deg(32 * Math.cos(tSec * 2.4)));
-        qRight[6] = clampJointAngle('right', 6, deg(-24 * Math.sin(tSec * 1.9)));
+          qLeft = evalRes.left;
+          qRight = evalRes.right;
 
-        updated = true;
-        shouldPushToServer = true;
+          if (evalRes.stepLabel && evalRes.stepLabel !== lastDemoStepLabel) {
+            lastDemoStepLabel = evalRes.stepLabel;
+            const descEl = document.getElementById('demo-motion-desc');
+            if (descEl) descEl.textContent = `目前階段：${evalRes.stepLabel}`;
+          }
+
+          updated = true;
+          shouldPushToServer = true;
+
+          if (evalRes.finished) {
+            stopAsyncDemo();
+            showToast(`「${motion.name}」單次播放完成`);
+          }
+        }
       }
 
       if (updated) {
@@ -2986,6 +3516,7 @@
       syncAllSliders();
       updateArmAndTelemetry(false);
       fillIkFromCurrentPose();
+      loadDefaultMotionsJson(false);
       initMenuAutoHide();
       pollFlaskServerState(true);
       setInterval(() => pollFlaskServerState(false), 250);
