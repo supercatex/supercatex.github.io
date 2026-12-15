@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>雙臂 7-DoF 人形機器人正向運動學 3D 可視化系統（左右臂獨立動作）</title>
+  <title>雙臂 7-DoF 人形機器人正向運動學與 JSON 動作序列播放器</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter, JetBrains Mono & Noto Sans TC -->
@@ -83,7 +83,6 @@
       transform: scale(1.16);
     }
 
-    /* 選單自動隱藏平滑過渡動畫 */
     #control-menu-drawer {
       transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
     }
@@ -93,29 +92,41 @@
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 font-sans antialiased overflow-x-hidden selection:bg-sky-500/30 selection:text-sky-200">
-  <!-- 主版面：左側 3D 畫布 + 右側雙臂獨立控制與運動學面板 -->
+  <!-- 隱藏 JSON 檔案選擇器與全視窗拖曳上傳遮罩 -->
+  <input id="json-file-input" type="file" accept=".json,application/json" class="hidden" />
+  <div id="drag-drop-overlay" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md border-4 border-dashed border-sky-400 z-50 hidden flex-col items-center justify-center pointer-events-none">
+    <div class="bg-slate-900 border border-sky-500/50 rounded-2xl px-8 py-6 text-center shadow-2xl">
+      <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-sky-500/20 border border-sky-400/50 flex items-center justify-center text-sky-300 font-mono font-bold text-base">
+        JSON
+      </div>
+      <p class="text-base font-bold text-slate-100">放開滑鼠以匯入 JSON 動作序列檔</p>
+      <p class="text-xs text-slate-400 mt-1">支援 transition_ms + hold_ms 停留時間 · deg/rad 單位與關節安全限位自動檢查</p>
+    </div>
+  </div>
+
+  <!-- 主版面：左側 3D 畫布 + 右側雙分頁控制與動作設計面板 -->
   <div class="flex flex-col lg:flex-row min-h-screen lg:h-screen lg:overflow-hidden relative">
 
     <!-- 左側：3D 視口區域 -->
-    <div id="viewport-pane" class="relative w-full lg:w-full h-[56vh] sm:h-[62vh] lg:h-full bg-slate-900 border-b lg:border-b-0 border-slate-800 flex-shrink-0 transition-all duration-300">
+    <div id="viewport-pane" class="relative w-full lg:w-[58%] xl:w-[62%] h-[58vh] sm:h-[64vh] lg:h-full bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-800 flex-shrink-0 transition-all duration-300">
       <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
 
       <!-- 左上角標題與坐標系圖例 -->
-      <div id="top-left-hud" class="hud-auto-fade absolute top-3 left-3 sm:top-4 sm:left-4 pointer-events-none flex flex-col gap-2 max-w-lg z-10">
+      <div id="top-left-hud" class="hud-auto-fade absolute top-3 left-3 sm:top-4 sm:left-4 pointer-events-none flex flex-col gap-2 max-w-xl z-10">
         <div class="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl px-4 py-2.5 shadow-xl pointer-events-auto">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <span id="flask-status-dot" class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="flask-status-dot" class="inline-block w-2.5 h-2.5 rounded-full bg-sky-400"></span>
               <h1 class="text-sm sm:text-base font-bold tracking-wide text-slate-100">
-                雙臂 7-DoF 人形機器人正向運動學（左右臂獨立動作）
+                雙臂 7-DoF 人形機器人運動學與動作 JSON 播放器
               </h1>
             </div>
-            <span id="flask-sync-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
-              偵測連線中...
+            <span id="flask-sync-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/40">
+              本地獨立模式 (JS)
             </span>
           </div>
           <p class="text-[11px] sm:text-xs text-slate-400 mt-1">
-            ROS REP-103 Z-Up 坐標系：
+            ROS REP-103 Z-Up：
             <span class="text-rose-400 font-mono font-semibold">+X 前方</span> ·
             <span class="text-emerald-400 font-mono font-semibold">+Y 左側</span> ·
             <span class="text-sky-400 font-mono font-semibold">+Z 垂直向上</span> ·
@@ -128,14 +139,14 @@
       <div id="top-right-hud" class="hud-auto-fade absolute top-3 right-3 sm:top-4 sm:right-4 flex flex-col items-end gap-2 z-10">
         <!-- 選單自動隱藏與展開快捷列 -->
         <div class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl p-1.5 shadow-xl flex items-center gap-1.5">
-          <button id="btn-hud-autohide" onclick="toggleMenuAutoHide()" title="切換選單自動隱藏模式"
-            class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 transition flex items-center gap-1.5">
-            <span id="hud-autohide-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span id="hud-autohide-text">選單自動隱藏: 開</span>
+          <button id="btn-hud-autohide" onclick="toggleMenuAutoHide()" title="切換右側選單自動隱藏模式"
+            class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition flex items-center gap-1.5">
+            <span id="hud-autohide-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="hud-autohide-text">選單自動隱藏: 關</span>
           </button>
           <button id="btn-hud-toggle-menu" onclick="toggleMenuVisibility()" title="顯示或隱藏右側控制選單 (快捷鍵 H)"
             class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
-            展開控制選單 (H)
+            收合控制選單 (H)
           </button>
         </div>
 
@@ -174,434 +185,629 @@
         </div>
       </div>
 
-      <!-- 左下角圖例與操作提示 -->
-      <div id="bottom-left-legend" class="hud-auto-fade hidden sm:flex flex-wrap items-center gap-3 absolute bottom-3 left-4 bg-slate-900/80 backdrop-blur-sm border border-slate-800 rounded-xl px-3.5 py-2 text-[11px] text-slate-300 pointer-events-none">
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>左臂 TCP 軌跡</span>
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>右臂 TCP 軌跡</span>
-        <span class="text-slate-600">|</span>
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></span>上端舵盤 Oₐ</span>
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-slate-400 inline-block"></span>雙平行推拉連桿 (前/後啞鈴桿)</span>
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>腕部搖臂軸 Oᵦ (J6)</span>
+      <!-- 3D 視口底部懸浮：動作序列播放器與分段時間軸 HUD -->
+      <div id="bottom-timeline-hud" class="absolute bottom-3 left-3 right-3 sm:left-4 sm:right-4 z-10 flex flex-col gap-1.5 pointer-events-none">
+        <div class="bg-slate-900/92 backdrop-blur-md border border-slate-700/90 rounded-2xl px-3.5 py-2.5 shadow-2xl pointer-events-auto max-w-4xl">
+          <!-- 上排：播放控制鍵、上/下影格切換、倍速、即時接合階段狀態徽章 -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="hud-btn-play" onclick="toggleSeqPlayback()" title="播放 / 暫停動作序列 (快捷鍵 Space)"
+                class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition flex items-center gap-1.5 min-w-[74px] justify-center shadow-sm">
+                <span id="hud-play-icon">▶</span>
+                <span id="hud-play-text">播放</span>
+              </button>
+              <button onclick="stopSeqPlayback()" title="停止並重置到序列起點"
+                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">
+                ■ 停止
+              </button>
+              <button onclick="stepKeyframeBy(-1)" title="跳至上一個關鍵影格"
+                class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-slate-200 transition">
+                ⏮
+              </button>
+              <button onclick="stepKeyframeBy(1)" title="跳至下一個關鍵影格"
+                class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-slate-200 transition">
+                ⏭
+              </button>
+              <label class="flex items-center gap-1 text-xs text-slate-300 cursor-pointer select-none px-1.5">
+                <input id="chk-seq-loop" type="checkbox" checked onchange="onSeqLoopToggle()" class="rounded border-slate-600 bg-slate-800 text-emerald-500 focus:ring-0" />
+                <span>首尾無縫循環</span>
+              </label>
+              <select id="select-seq-speed" title="播放速度倍率"
+                class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-0.5 text-xs font-mono text-sky-300 focus:outline-none">
+                <option value="0.5">0.5x</option>
+                <option value="1" selected>1.0x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2.0x</option>
+              </select>
+            </div>
+
+            <!-- 即時接合階段狀態標籤 -->
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="hud-seq-phase-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">
+                待機就緒 · 點擊播放啟動序列
+              </span>
+              <span id="hud-seq-time-label" class="text-[11px] font-mono text-slate-400 tabular-nums">
+                0.00s / 0.00s
+              </span>
+            </div>
+          </div>
+
+          <!-- 下排：按時間比例分段繪製的視覺化進度條（天藍色過渡段 + 琥珀色停留段，可點擊與拖曳預覽） -->
+          <div id="hud-timeline-bar" title="點擊或拖曳進度條任意位置可直接預覽（含過渡與停留段）"
+            class="relative w-full h-3.5 bg-slate-950 border border-slate-700/80 rounded-lg overflow-hidden cursor-pointer flex select-none">
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mt-1.5 text-[10px] text-slate-400">
+            <div class="flex items-center gap-3">
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2 rounded-xs bg-sky-500 inline-block"></span>平滑過渡段 (transition_ms)</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2 rounded-xs bg-amber-400 inline-block"></span>定點停留段 (hold_ms)</span>
+              <span class="hidden md:flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>左 TCP / <span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span>右 TCP</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="openJsonModal()" class="text-[11px] px-2 py-0.5 rounded bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-400/40 transition">
+                JSON 編輯器
+              </button>
+              <button onclick="triggerJsonFileImport()" class="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                匯入 JSON
+              </button>
+              <button onclick="exportJsonFile()" class="text-[11px] px-2 py-0.5 rounded bg-sky-600/80 hover:bg-sky-500 text-white transition">
+                匯出 JSON
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
-    <!-- 螢幕右側邊緣滑鼠感應喚醒區（當選單自動隱藏時，滑鼠移至最右側即自動滑出） -->
-    <div id="menu-edge-trigger" class="hidden lg:flex fixed top-0 right-0 bottom-0 w-4 z-20 items-center justify-end group cursor-pointer">
+    <!-- 螢幕右側邊緣滑鼠感應喚醒區（僅在開啟「選單自動隱藏」且選單收合時顯示） -->
+    <div id="menu-edge-trigger" class="hidden lg:hidden fixed top-0 right-0 bottom-0 w-4 z-20 items-center justify-end group cursor-pointer">
       <div class="bg-slate-900/90 border-y border-l border-sky-400/50 text-sky-300 px-1.5 py-4 rounded-l-xl shadow-2xl opacity-75 group-hover:opacity-100 group-hover:bg-sky-950/90 transition flex flex-col items-center gap-1.5">
         <span class="text-xs font-bold leading-none">◀</span>
         <span class="text-[10px] font-semibold tracking-widest" style="writing-mode: vertical-rl;">控制選單</span>
       </div>
     </div>
 
-    <!-- 右側：雙臂獨立控制與運動學遙測側邊欄（支援自動隱藏滑出抽屜） -->
-    <div id="control-menu-drawer" class="w-full lg:fixed lg:top-0 lg:right-0 lg:bottom-0 lg:w-[450px] xl:w-[490px] lg:z-30 lg:overflow-y-auto bg-slate-950/95 backdrop-blur-xl lg:border-l lg:border-slate-800 lg:shadow-2xl p-4 sm:p-5 flex flex-col gap-4">
+    <!-- 右側：雙分頁（姿態與關節控制 / 動作序列設計）工作區 -->
+    <div id="control-menu-drawer" class="w-full lg:w-[42%] xl:w-[38%] lg:h-full lg:overflow-y-auto bg-slate-950 p-4 sm:p-5 flex flex-col gap-4 lg:translate-x-0 opacity-100 pointer-events-auto">
 
-      <!-- 選單頂部控制列：自動隱藏開關與手動收合 -->
-      <div class="sticky top-0 z-20 -mx-4 -mt-4 sm:-mx-5 sm:-mt-5 px-4 py-2.5 bg-slate-950/95 backdrop-blur-md border-b border-slate-800 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span id="drawer-state-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span id="drawer-state-label" class="text-[11px] font-medium text-slate-300">自動隱藏已啟用（滑鼠離開自動收合）</span>
+      <!-- 頂部固定導覽區：選單模式列 + 雙分頁切換列 -->
+      <div class="sticky top-0 z-20 -mx-4 -mt-4 sm:-mx-5 sm:-mt-5 bg-slate-950/95 backdrop-blur-md border-b border-slate-800">
+        <!-- 狀態與自動隱藏切換列 -->
+        <div class="px-4 py-2 flex items-center justify-between gap-2 border-b border-slate-800/70">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="drawer-state-dot" class="w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>
+            <span id="drawer-state-label" class="text-[11px] font-medium text-slate-300 truncate">選單已固定顯示（點擊收合可全螢幕檢視）</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-drawer-autohide" onclick="toggleMenuAutoHide()"
+              class="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">
+              自動隱藏: 關
+            </button>
+            <button onclick="setMenuVisible(false)" title="立即收合選單 (快捷鍵 H)"
+              class="px-2 py-0.5 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+              收合 ✕
+            </button>
+          </div>
         </div>
-        <div class="flex items-center gap-1.5">
-          <button id="btn-drawer-autohide" onclick="toggleMenuAutoHide()"
-            class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 hover:bg-emerald-500/30 transition">
-            自動隱藏: 開
+
+        <!-- 雙分頁標籤切換器 (1: 姿態與關節控制 | 2: 動作序列設計) -->
+        <div class="px-4 py-2.5 grid grid-cols-2 gap-2 bg-slate-900/60">
+          <button id="tab-btn-control" onclick="switchSidebarTab('control')" title="切換至姿態與關節控制分頁 (快捷鍵 1)"
+            class="py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 bg-amber-500/20 text-amber-200 border border-amber-400/60 shadow-sm">
+            <span>🎛️ 姿態與關節控制</span>
+            <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-950/70 text-amber-300/80 border border-amber-400/30">1</span>
           </button>
-          <button onclick="setMenuVisible(false)" title="立即收合選單 (快捷鍵 H)"
-            class="px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
-            收合 ✕
+          <button id="tab-btn-design" onclick="switchSidebarTab('design')" title="切換至 JSON 動作序列設計分頁 (快捷鍵 2)"
+            class="py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 bg-slate-900/80 text-slate-400 hover:text-slate-200 border border-slate-800">
+            <span>🎬 動作序列設計</span>
+            <span id="tab-kf-count-badge" class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-sky-500/20 text-sky-300 border border-sky-400/40">5 格</span>
           </button>
         </div>
       </div>
 
-      <!-- 1. 雙臂動作模式與快速同步/互換工具 -->
-      <section class="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 shadow-lg">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-            <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
-            雙臂控制模式與動作編排
-          </h2>
-          <span id="mode-status-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
-            雙臂獨立動作
-          </span>
-        </div>
+      <!-- ==================== 分頁 1：姿態與關節控制 ==================== -->
+      <div id="tab-panel-control" class="flex flex-col gap-4">
 
-        <!-- 獨立動作 vs 鏡像連動 切換 -->
-        <div class="grid grid-cols-2 gap-2 p-1 bg-slate-950 rounded-xl border border-slate-800 mb-3">
-          <button id="btn-mode-independent" onclick="setControlMode('independent')"
-            class="py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 shadow-sm">
-            <span>雙臂獨立動作 (預設)</span>
-          </button>
-          <button id="btn-mode-mirror" onclick="setControlMode('mirror')"
-            class="py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200 border border-transparent">
-            <span>雙臂鏡像連動</span>
-          </button>
-        </div>
-
-        <!-- 快速動作複製與互換按鈕 -->
-        <div class="grid grid-cols-3 gap-2">
-          <button onclick="copyLeftToRight('same')" class="py-1.5 px-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-slate-200 transition">
-            左 → 右同向複製
-          </button>
-          <button onclick="copyLeftToRight('mirror')" class="py-1.5 px-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-slate-200 transition">
-            左 → 右鏡像複製
-          </button>
-          <button onclick="swapArmsPoses()" class="py-1.5 px-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-sky-300 transition">
-            左右臂動作互換
-          </button>
-        </div>
-      </section>
-
-      <!-- 1.5 末端位姿 IK 目標設定 (支援 Flask /api/ik 與純前端 JS 求解) -->
-      <section class="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 shadow-lg">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-            <span class="w-1.5 h-4 bg-rose-400 rounded-full"></span>
-            末端位姿 IK 控制 (Flask / JS 雙模求解)
-          </h2>
-          <div class="flex items-center gap-1.5">
-            <select id="ik-side-select" onchange="fillIkFromCurrentPose()"
-              class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-semibold text-amber-300 focus:outline-none focus:border-sky-500">
-              <option value="left">左臂 Left</option>
-              <option value="right">右臂 Right</option>
-            </select>
-            <select id="ik-frame-select" onchange="fillIkFromCurrentPose()"
-              class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-300 focus:outline-none focus:border-sky-500">
-              <option value="torso">{Torso} 全局</option>
-              <option value="shoulder">{L0}/{R0} 肩部</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2 mb-2">
-          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
-            <label for="ik-x" class="block text-[10px] text-rose-400 font-mono mb-0.5">X 座標 (m)</label>
-            <input id="ik-x" type="number" step="0.01" value="0.000"
-              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-rose-400" />
-          </div>
-          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
-            <label for="ik-y" class="block text-[10px] text-emerald-400 font-mono mb-0.5">Y 座標 (m)</label>
-            <input id="ik-y" type="number" step="0.01" value="0.090"
-              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-emerald-400" />
-          </div>
-          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
-            <label for="ik-z" class="block text-[10px] text-sky-400 font-mono mb-0.5">Z 座標 (m)</label>
-            <input id="ik-z" type="number" step="0.01" value="-0.560"
-              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-400" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-3 gap-2 mb-3">
-          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
-            <label for="ik-rx" class="block text-[10px] text-slate-400 font-mono mb-0.5">RX Roll (°)</label>
-            <input id="ik-rx" type="number" step="1" value="0.0"
-              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-400" />
-          </div>
-          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
-            <label for="ik-ry" class="block text-[10px] text-slate-400 font-mono mb-0.5">RY Pitch (°)</label>
-            <input id="ik-ry" type="number" step="1" value="0.0"
-              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-400" />
-          </div>
-          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
-            <label for="ik-rz" class="block text-[10px] text-slate-400 font-mono mb-0.5">RZ Yaw (°)</label>
-            <input id="ik-rz" type="number" step="1" value="0.0"
-              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-400" />
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <button onclick="fillIkFromCurrentPose()"
-            class="py-1.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">
-            讀取目前末端位姿
-          </button>
-          <button onclick="submitIkTargetPose()"
-            class="py-1.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/50 text-xs font-semibold text-rose-200 transition">
-            IK 求解並平滑移動
-          </button>
-        </div>
-      </section>
-
-      <!-- 2. 非對稱雙臂預設動作與外接 JSON 連續演示 -->
-      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-            <span class="w-1.5 h-4 bg-sky-400 rounded-full"></span>
-            非對稱雙臂預設動作與外接 JSON 連續演示
-          </h2>
-          <button onclick="resetBothArms()" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 hover:text-sky-300 font-medium border border-slate-700 transition">
-            雙臂全部歸零
-          </button>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2 mb-3">
-          <button onclick="applyAsymmetricPreset('zero')" class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/70 text-left transition group">
-            <div class="text-xs font-semibold text-slate-100 group-hover:text-sky-300">雙臂歸零</div>
-            <div class="text-[10px] font-mono text-slate-400 mt-0.5">左/右臂皆沿 -Z 垂放</div>
-          </button>
-          <button onclick="applyAsymmetricPreset('wave_hold')" class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/70 text-left transition group">
-            <div class="text-xs font-semibold text-slate-100 group-hover:text-amber-300">左高舉揮手 / 右前屈托舉</div>
-            <div class="text-[10px] font-mono text-slate-400 mt-0.5">J1:-115°,J2:45° | J4:-95°</div>
-          </button>
-          <button onclick="applyAsymmetricPreset('side_spread')" class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/70 text-left transition group">
-            <div class="text-xs font-semibold text-slate-100 group-hover:text-amber-300">雙臂側平舉展開</div>
-            <div class="text-[10px] font-mono text-slate-400 mt-0.5">左 J2:+90° | 右 J2:-90°</div>
-          </button>
-          <button onclick="applyAsymmetricPreset('overhead_reach')" class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/70 text-left transition group">
-            <div class="text-xs font-semibold text-slate-100 group-hover:text-amber-300">左高舉斜伸 / 右前伸抓取</div>
-            <div class="text-[10px] font-mono text-slate-400 mt-0.5">左 J1:-120°,J2:115° | 右 J1:-85°</div>
-          </button>
-        </div>
-
-        <!-- 外接 JSON 連續動作庫面板 -->
-        <div class="bg-purple-950/25 border border-purple-400/40 rounded-xl p-3 flex flex-col gap-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-1.5">
-            <div class="flex items-center gap-1.5">
-              <span class="text-[11px] font-bold text-purple-200">外接 JSON 動作檔：</span>
-              <span id="json-source-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 text-purple-300 border border-purple-400/30">
-                dual_arm_motions.json
-              </span>
+        <!-- 跨分頁快速錄製列：調整好姿態後免切換分頁即可一鍵存入序列 -->
+        <div class="bg-gradient-to-r from-emerald-950/60 via-slate-900/95 to-sky-950/60 border border-emerald-500/35 rounded-2xl px-3.5 py-2.5 shadow-md flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>快速動作錄製</span>
             </div>
-            <div class="flex items-center gap-1.5">
-              <input id="json-file-input" type="file" accept=".json,application/json" class="hidden" onchange="handleExternalJsonUpload(event)" />
-              <button type="button" onclick="document.getElementById('json-file-input').click()"
-                class="text-[10px] px-2 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/35 text-purple-200 border border-purple-400/40 font-medium transition">
-                匯入 JSON 檔
-              </button>
-              <button type="button" onclick="loadDefaultMotionsJson(true)" title="重新從同目錄讀取 dual_arm_motions.json"
-                class="text-[10px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
-                重載預設
-              </button>
+            <div id="quick-capture-seq-info" class="text-[10px] font-mono text-slate-400 truncate mt-0.5">
+              目標序列：dual_arm_wave_and_hold (5 格)
             </div>
           </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="captureCurrentPoseToKeyframe()" title="將目前雙臂關節角度擷取為新的關鍵影格"
+              class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition shadow-sm">
+              ＋ 擷取目前姿態
+            </button>
+            <button onclick="switchSidebarTab('design')" title="前往動作序列設計分頁編輯停留時間與 JSON"
+              class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-sky-300 transition">
+              序列設計 →
+            </button>
+          </div>
+        </div>
 
-          <!-- 切換不同動作組下拉選單 -->
-          <div class="flex flex-col gap-1">
-            <label for="motion-select" class="text-[10px] text-purple-200/80 font-medium">選擇連續演示動作：</label>
-            <select id="motion-select" onchange="onMotionSelectionChange()"
-              class="w-full bg-slate-950 border border-purple-400/40 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-100 focus:outline-none focus:border-purple-400">
-            </select>
+        <!-- 1. 雙臂動作模式與快速同步/互換工具 -->
+        <section class="bg-slate-900/95 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+              <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
+              雙臂控制模式與姿態同步
+            </h2>
+            <span id="mode-status-badge" class="text-[11px] font-mono px-2.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+              雙臂獨立動作
+            </span>
           </div>
 
-          <!-- 播放速度倍率、循環模式與匯出當前關鍵幀 -->
-          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <div class="flex items-center gap-2">
-              <label for="demo-speed-select" class="text-slate-400">速度:</label>
-              <select id="demo-speed-select" onchange="onDemoSpeedChange()"
-                class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-0.5 text-[11px] font-mono text-purple-200 focus:outline-none focus:border-purple-400">
-                <option value="0.5">0.5x</option>
-                <option value="1" selected>1.0x</option>
-                <option value="1.5">1.5x</option>
-                <option value="2">2.0x</option>
+          <!-- 獨立動作 vs 鏡像連動 切換 -->
+          <div class="grid grid-cols-2 gap-2 p-1 bg-slate-950 rounded-xl border border-slate-800 mb-3">
+            <button id="btn-mode-independent" onclick="setControlMode('independent')"
+              class="py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 shadow-sm">
+              <span>雙臂獨立動作 (預設)</span>
+            </button>
+            <button id="btn-mode-mirror" onclick="setControlMode('mirror')"
+              class="py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 text-slate-400 hover:text-slate-200 border border-transparent">
+              <span>雙臂鏡像連動</span>
+            </button>
+          </div>
+
+          <!-- 快速動作複製與互換按鈕 -->
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="copyLeftToRight('same')" class="py-1.5 px-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-slate-200 transition">
+              左 → 右同向複製
+            </button>
+            <button onclick="copyLeftToRight('mirror')" class="py-1.5 px-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-slate-200 transition">
+              左 → 右鏡像複製
+            </button>
+            <button onclick="swapArmsPoses()" class="py-1.5 px-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-sky-300 transition">
+              左右臂動作互換
+            </button>
+          </div>
+        </section>
+
+        <!-- 2. 雙臂並排獨立關節滑桿控制 (左臂 qL1~qL7 | 右臂 qR1~qR7) -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+              <span class="w-1.5 h-4 bg-amber-400 rounded-full"></span>
+              雙臂並排獨立關節控制 (7-DoF × 2)
+            </h2>
+            <div class="flex items-center gap-1.5">
+              <select id="joint-step-select" onchange="updateSlidersStepResolution()" title="選擇上下微調按鍵的單次步進角度"
+                class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-0.5 text-[11px] font-mono text-slate-200 focus:outline-none focus:border-sky-500">
+                <option value="0.1">步進 0.1°</option>
+                <option value="0.5">步進 0.5°</option>
+                <option value="1" selected>步進 1.0°</option>
+                <option value="5">步進 5.0°</option>
               </select>
-              <label class="flex items-center gap-1.5 cursor-pointer select-none text-slate-300">
-                <input id="demo-loop-checkbox" type="checkbox" checked class="rounded border-slate-600 bg-slate-900 text-purple-400 focus:ring-0" />
-                <span>循環播放</span>
-              </label>
+              <button onclick="resetSingleArm('left')" class="text-[11px] px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/40 transition">
+                左臂歸零
+              </button>
+              <button onclick="resetSingleArm('right')" class="text-[11px] px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/40 transition">
+                右臂歸零
+              </button>
             </div>
-            <button type="button" onclick="copyCurrentPoseAsJsonKeyframe()" title="將目前雙臂關節角度複製為 JSON 關鍵幀片段"
-              class="text-[10px] px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-400/30 transition">
-              複製當前 JSON 關鍵幀
-            </button>
           </div>
 
-          <!-- 啟動/停止連續演示主按鈕 -->
-          <button id="btn-async-demo" onclick="toggleAsyncDemo()" class="w-full p-2.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/50 text-left transition flex items-center justify-between">
-            <div class="min-w-0 pr-2">
-              <div class="text-xs font-semibold text-purple-200 flex items-center gap-2">
-                <span id="demo-dot" class="w-2 h-2 rounded-full bg-purple-400 shrink-0"></span>
-                <span id="demo-btn-title" class="truncate">雙臂異步連續演示 (JSON 驅動)</span>
-              </div>
-              <div id="demo-motion-desc" class="text-[10px] text-purple-200/75 mt-0.5 line-clamp-2">
-                雙臂前側方安全區異步巡航 · 肘腕協調屈伸與 J6∈[-36°,36°] 四連桿推拉
-              </div>
+          <!-- 並排雙欄標題列 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2">
+            <div class="bg-amber-500/10 border border-amber-400/30 rounded-xl px-3 py-1.5 flex items-center justify-between">
+              <span class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>左臂 q_L (+Y 側)
+              </span>
+              <span class="text-[10px] font-mono text-amber-200/70">Left Arm</span>
             </div>
-            <span id="demo-status-badge" class="text-[11px] font-mono px-2.5 py-1 rounded bg-purple-500/25 text-purple-200 border border-purple-400/40 shrink-0">
-              啟動
-            </span>
+            <div class="bg-sky-500/10 border border-sky-400/30 rounded-xl px-3 py-1.5 flex items-center justify-between">
+              <span class="text-xs font-bold text-sky-300 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-sky-400"></span>右臂 q_R (-Y 側)
+              </span>
+              <span class="text-[10px] font-mono text-sky-200/70">Right Arm</span>
+            </div>
+          </div>
+
+          <!-- 7 列關節並排滑桿容器 -->
+          <div id="dual-joint-sliders-container" class="flex flex-col gap-2"></div>
+        </section>
+
+        <!-- 3. 非對稱雙臂預設動作與異步連續演示 -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+              <span class="w-1.5 h-4 bg-sky-400 rounded-full"></span>
+              非對稱雙臂快速姿態與異步演示
+            </h2>
+            <button onclick="resetBothArms()" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-400 hover:text-sky-300 font-medium border border-slate-700 transition">
+              雙臂全部歸零
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="applyAsymmetricPreset('zero')" class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/70 text-left transition group">
+              <div class="text-xs font-semibold text-slate-100 group-hover:text-sky-300">雙臂歸零</div>
+              <div class="text-[10px] font-mono text-slate-400 mt-0.5">左/右臂皆沿 -Z 垂放</div>
+            </button>
+            <button onclick="applyAsymmetricPreset('wave_hold')" class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/70 text-left transition group">
+              <div class="text-xs font-semibold text-slate-100 group-hover:text-amber-300">左高舉揮手 / 右前屈托舉</div>
+              <div class="text-[10px] font-mono text-slate-400 mt-0.5">J1:-115°,J2:45° | J4:-95°</div>
+            </button>
+            <button onclick="applyAsymmetricPreset('side_spread')" class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/70 text-left transition group">
+              <div class="text-xs font-semibold text-slate-100 group-hover:text-amber-300">雙臂側平舉展開</div>
+              <div class="text-[10px] font-mono text-slate-400 mt-0.5">左 J2:+90° | 右 J2:-90°</div>
+            </button>
+            <button onclick="applyAsymmetricPreset('overhead_reach')" class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/70 text-left transition group">
+              <div class="text-xs font-semibold text-slate-100 group-hover:text-amber-300">左高舉斜伸 / 右前伸抓取</div>
+              <div class="text-[10px] font-mono text-slate-400 mt-0.5">左 J1:-120°,J2:115° | 右 J1:-85°</div>
+            </button>
+            <button id="btn-async-demo" onclick="toggleAsyncDemo()" class="col-span-2 p-2.5 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/50 text-left transition flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold text-purple-300 flex items-center gap-2">
+                  <span id="demo-dot" class="w-2 h-2 rounded-full bg-purple-400"></span>
+                  雙臂異步連續演示 (Async Dual-Arm Demo)
+                </div>
+                <div class="text-[10px] text-purple-200/75 mt-0.5">雙臂前側方安全區異步巡航 · 肘腕協調屈伸與 J6∈[-36°,36°] 四連桿推拉</div>
+              </div>
+              <span id="demo-status-badge" class="text-[11px] font-mono px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-400/40 shrink-0 ml-2">
+                啟動
+              </span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 4. 可摺疊面板：末端位姿 IK 目標設定 (Flask / JS 雙模求解) -->
+        <section class="bg-slate-900/95 border border-slate-800 rounded-2xl shadow-lg overflow-hidden">
+          <button type="button" onclick="toggleCollapsiblePanel('ik-panel-body', 'ik-panel-chevron')"
+            class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-800/40 transition">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+              <span class="w-1.5 h-4 bg-rose-400 rounded-full"></span>
+              末端位姿 IK 控制 (Flask / JS 雙模求解)
+            </h2>
+            <span id="ik-panel-chevron" class="text-xs font-mono text-slate-400 transition-transform duration-200">▼ 展開</span>
           </button>
-        </div>
-      </section>
 
-      <!-- 3. 雙臂並排獨立關節滑桿控制 (左臂 qL1~qL7 | 右臂 qR1~qR7) -->
-      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-            <span class="w-1.5 h-4 bg-amber-400 rounded-full"></span>
-            雙臂並排獨立關節控制 (7-DoF × 2)
-          </h2>
-          <div class="flex items-center gap-1.5">
-            <select id="joint-step-select" onchange="updateSlidersStepResolution()" title="選擇上下微調按鍵的單次步進角度"
-              class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-0.5 text-[11px] font-mono text-slate-200 focus:outline-none focus:border-sky-500">
-              <option value="0.1">步進 0.1°</option>
-              <option value="0.5">步進 0.5°</option>
-              <option value="1" selected>步進 1.0°</option>
-              <option value="5">步進 5.0°</option>
+          <div id="ik-panel-body" class="hidden px-4 pb-4 pt-1 border-t border-slate-800/80">
+            <div class="flex items-center justify-end gap-1.5 mb-2.5">
+              <select id="ik-side-select" onchange="fillIkFromCurrentPose()"
+                class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] font-semibold text-amber-300 focus:outline-none focus:border-sky-500">
+                <option value="left">左臂 Left</option>
+                <option value="right">右臂 Right</option>
+              </select>
+              <select id="ik-frame-select" onchange="fillIkFromCurrentPose()"
+                class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-300 focus:outline-none focus:border-sky-500">
+                <option value="torso">{Torso} 全局</option>
+                <option value="shoulder">{L0}/{R0} 肩部</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 mb-2">
+              <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
+                <label for="ik-x" class="block text-[10px] text-rose-400 font-mono mb-0.5">X 座標 (m)</label>
+                <input id="ik-x" type="number" step="0.01" value="0.000"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-rose-400" />
+              </div>
+              <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
+                <label for="ik-y" class="block text-[10px] text-emerald-400 font-mono mb-0.5">Y 座標 (m)</label>
+                <input id="ik-y" type="number" step="0.01" value="0.090"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-emerald-400" />
+              </div>
+              <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
+                <label for="ik-z" class="block text-[10px] text-sky-400 font-mono mb-0.5">Z 座標 (m)</label>
+                <input id="ik-z" type="number" step="0.01" value="-0.560"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-400" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 mb-3">
+              <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
+                <label for="ik-rx" class="block text-[10px] text-slate-400 font-mono mb-0.5">RX Roll (°)</label>
+                <input id="ik-rx" type="number" step="1" value="0.0"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-400" />
+              </div>
+              <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
+                <label for="ik-ry" class="block text-[10px] text-slate-400 font-mono mb-0.5">RY Pitch (°)</label>
+                <input id="ik-ry" type="number" step="1" value="0.0"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-400" />
+              </div>
+              <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
+                <label for="ik-rz" class="block text-[10px] text-slate-400 font-mono mb-0.5">RZ Yaw (°)</label>
+                <input id="ik-rz" type="number" step="1" value="0.0"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-400" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="fillIkFromCurrentPose()"
+                class="py-1.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">
+                讀取目前末端位姿
+              </button>
+              <button onclick="submitIkTargetPose()"
+                class="py-1.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/50 text-xs font-semibold text-rose-200 transition">
+                IK 求解並平滑移動
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. 可摺疊面板：連桿幾何尺寸與肩部安裝偏角設定 -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl shadow-lg overflow-hidden">
+          <button type="button" onclick="toggleCollapsiblePanel('geom-panel-body', 'geom-panel-chevron')"
+            class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-800/40 transition">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+              <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
+              連桿幾何尺寸與肩部安裝偏角設定
+            </h2>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="geom-summary-badge" class="text-[10px] font-mono text-slate-400">W:0.18 · ±10°</span>
+              <span id="geom-panel-chevron" class="text-xs font-mono text-slate-400">▼ 展開</span>
+            </div>
+          </button>
+
+          <div id="geom-panel-body" class="hidden px-4 pb-4 pt-2 border-t border-slate-800/80">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2">
+                <label for="input-W" class="block text-[10px] text-slate-400 mb-1 whitespace-nowrap">W 雙肩中心距 (m)</label>
+                <input id="input-W" type="number" step="0.01" min="0.10" max="0.60" value="0.18"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
+              </div>
+              <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2">
+                <label for="input-L1" class="block text-[10px] text-slate-400 mb-1 whitespace-nowrap">L₁ 大臂長 (m)</label>
+                <input id="input-L1" type="number" step="0.01" min="0.08" max="0.80" value="0.20"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
+              </div>
+              <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2">
+                <label for="input-L2" class="block text-[10px] text-slate-400 mb-1 whitespace-nowrap">L₂ 前臂總長 (m)</label>
+                <input id="input-L2" type="number" step="0.01" min="0.10" max="0.80" value="0.20"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
+              </div>
+              <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2">
+                <label for="input-L3" class="block text-[10px] text-slate-400 mb-1 whitespace-nowrap">L₃ 腕至TCP (m)</label>
+                <input id="input-L3" type="number" step="0.01" min="0.04" max="0.50" value="0.16"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
+              </div>
+              <div class="bg-slate-950/75 border border-amber-400/30 rounded-xl p-2 col-span-2 sm:col-span-1">
+                <label for="input-J1-cant" class="block text-[10px] text-amber-300 mb-1 whitespace-nowrap">J1 偏角 (°)</label>
+                <input id="input-J1-cant" type="number" step="1" min="-45" max="45" value="10"
+                  class="w-full bg-slate-900 border border-amber-400/40 rounded-lg px-2 py-1 text-xs font-mono text-amber-200 focus:outline-none focus:border-amber-400" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. 雙臂即時 FK 遙測對比面板 -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg mb-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+              <span class="w-1.5 h-4 bg-purple-400 rounded-full"></span>
+              雙臂即時 FK 遙測對比
+            </h2>
+            <div class="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 text-[11px]">
+              <button id="btn-frame-torso" onclick="setTelemetryFrame('torso')"
+                class="px-2 py-0.5 rounded-md bg-purple-500/25 text-purple-200 font-medium transition">
+                {Torso} 全局
+              </button>
+              <button id="btn-frame-shoulder" onclick="setTelemetryFrame('shoulder')"
+                class="px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-200 font-medium transition">
+                {L0}/{R0} 肩部
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3 font-mono">
+            <div class="bg-slate-950/90 border border-amber-400/30 rounded-xl p-3">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xs font-bold text-amber-300 font-sans">左臂 TCP_L</span>
+                <span id="left-rpy-badge" class="text-[10px] text-slate-400">RPY: 0°, 0°, 0°</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 text-xs">
+                <div class="bg-slate-900/90 rounded-lg px-2 py-1">
+                  <span class="text-[9px] text-rose-400 block">X (前)</span>
+                  <span id="left-tcp-x" class="font-semibold text-slate-100">0.000</span>
+                </div>
+                <div class="bg-slate-900/90 rounded-lg px-2 py-1">
+                  <span class="text-[9px] text-emerald-400 block">Y (左)</span>
+                  <span id="left-tcp-y" class="font-semibold text-amber-300">+0.090</span>
+                </div>
+                <div class="bg-slate-900/90 rounded-lg px-2 py-1">
+                  <span class="text-[9px] text-sky-400 block">Z (上)</span>
+                  <span id="left-tcp-z" class="font-semibold text-slate-100">-0.560</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-slate-950/90 border border-sky-400/30 rounded-xl p-3">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xs font-bold text-sky-300 font-sans">右臂 TCP_R</span>
+                <span id="right-rpy-badge" class="text-[10px] text-slate-400">RPY: 0°, 0°, 0°</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 text-xs">
+                <div class="bg-slate-900/90 rounded-lg px-2 py-1">
+                  <span class="text-[9px] text-rose-400 block">X (前)</span>
+                  <span id="right-tcp-x" class="font-semibold text-slate-100">0.000</span>
+                </div>
+                <div class="bg-slate-900/90 rounded-lg px-2 py-1">
+                  <span class="text-[9px] text-emerald-400 block">Y (左)</span>
+                  <span id="right-tcp-y" class="font-semibold text-sky-300">-0.090</span>
+                </div>
+                <div class="bg-slate-900/90 rounded-lg px-2 py-1">
+                  <span class="text-[9px] text-sky-400 block">Z (上)</span>
+                  <span id="right-tcp-z" class="font-semibold text-slate-100">-0.560</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] text-slate-400">齊次變換矩陣：</span>
+                <button id="tab-matrix-left" onclick="setMatrixArm('left')"
+                  class="text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 font-mono font-semibold transition">
+                  左臂 T_L
+                </button>
+                <button id="tab-matrix-right" onclick="setMatrixArm('right')"
+                  class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-mono transition">
+                  右臂 T_R
+                </button>
+              </div>
+              <button onclick="copyMatrixToClipboard()" class="text-[11px] px-2.5 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                複製矩陣
+              </button>
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-2 overflow-x-auto">
+              <table class="w-full text-right font-mono text-[11px] sm:text-xs border-collapse">
+                <tbody id="matrix-table-body" class="divide-y divide-slate-900">
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== 分頁 2：動作序列視覺化設計與 JSON 編輯器 ==================== -->
+      <div id="tab-panel-design" class="hidden flex-col gap-4 mb-2">
+
+        <!-- 序列檔案工具列：內建範例庫 + 匯入 / 編輯器 / 匯出 -->
+        <section class="bg-slate-900/95 border border-sky-500/35 rounded-2xl p-4 shadow-lg">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-sky-300 flex items-center gap-2">
+              <span class="w-1.5 h-4 bg-sky-400 rounded-full"></span>
+              JSON 動作序列設計器
+            </h2>
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/30">
+              C² 零頓挫停留接合
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 mb-3">
+            <select id="preset-seq-select" onchange="loadBuiltInSequencePreset(this.value)" title="選擇內建含停留時間的範例動作序列"
+              class="sm:col-span-6 bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-400 cursor-pointer">
+              <option value="wave_and_hold">範例 1：雙臂揮手致意與停頓</option>
+              <option value="asym_lift_show">範例 2：非對稱托舉與展示</option>
+              <option value="spread_fourbar">範例 3：雙臂側展與四連桿測試</option>
             </select>
-            <button onclick="resetSingleArm('left')" class="text-[11px] px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/40 transition">
-              左臂歸零
-            </button>
-            <button onclick="resetSingleArm('right')" class="text-[11px] px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/40 transition">
-              右臂歸零
-            </button>
-          </div>
-        </div>
-
-        <!-- 並排雙欄標題列 -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2">
-          <div class="bg-amber-500/10 border border-amber-400/30 rounded-xl px-3 py-1.5 flex items-center justify-between">
-            <span class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-amber-400"></span>左臂 q_L (+Y 側)
-            </span>
-            <span class="text-[10px] font-mono text-amber-200/70">Left Arm</span>
-          </div>
-          <div class="bg-sky-500/10 border border-sky-400/30 rounded-xl px-3 py-1.5 flex items-center justify-between">
-            <span class="text-xs font-bold text-sky-300 flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-sky-400"></span>右臂 q_R (-Y 側)
-            </span>
-            <span class="text-[10px] font-mono text-sky-200/70">Right Arm</span>
-          </div>
-        </div>
-
-        <!-- 7 列關節並排滑桿容器 -->
-        <div id="dual-joint-sliders-container" class="flex flex-col gap-2"></div>
-      </section>
-
-      <!-- 4. 連桿幾何尺寸與肩距設定 -->
-      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2 mb-3">
-          <span class="w-1.5 h-4 bg-emerald-400 rounded-full"></span>
-          連桿幾何尺寸與肩部安裝偏角設定
-        </h2>
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-          <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2">
-            <label for="input-W" class="block text-[10px] text-slate-400 mb-1 whitespace-nowrap">W 雙肩中心距 (m)</label>
-            <input id="input-W" type="number" step="0.01" min="0.10" max="0.60" value="0.18"
-              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
-          </div>
-          <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2">
-            <label for="input-L1" class="block text-[10px] text-slate-400 mb-1 whitespace-nowrap">L₁ 大臂長 (m)</label>
-            <input id="input-L1" type="number" step="0.01" min="0.08" max="0.80" value="0.20"
-              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
-          </div>
-          <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2">
-            <label for="input-L2" class="block text-[10px] text-slate-400 mb-1 whitespace-nowrap">L₂ 前臂總長 (m)</label>
-            <input id="input-L2" type="number" step="0.01" min="0.10" max="0.80" value="0.20"
-              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
-          </div>
-          <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-2">
-            <label for="input-L3" class="block text-[10px] text-slate-400 mb-1 whitespace-nowrap">L₃ 腕至TCP (m)</label>
-            <input id="input-L3" type="number" step="0.01" min="0.04" max="0.50" value="0.16"
-              class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-500" />
-          </div>
-          <div class="bg-slate-950/75 border border-amber-400/30 rounded-xl p-2 col-span-2 sm:col-span-1">
-            <label for="input-J1-cant" class="block text-[10px] text-amber-300 mb-1 whitespace-nowrap">J1 偏角 (°)</label>
-            <input id="input-J1-cant" type="number" step="1" min="-45" max="45" value="10"
-              class="w-full bg-slate-900 border border-amber-400/40 rounded-lg px-2 py-1 text-xs font-mono text-amber-200 focus:outline-none focus:border-amber-400" />
-          </div>
-        </div>
-      </section>
-
-      <!-- 5. 雙臂即時 FK 遙測對比面板 -->
-      <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg mb-2">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-            <span class="w-1.5 h-4 bg-purple-400 rounded-full"></span>
-            雙臂即時 FK 遙測對比
-          </h2>
-          <!-- 坐標系基準切換：{Torso} 全局 vs {L0}/{R0} 局部肩部 -->
-          <div class="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 text-[11px]">
-            <button id="btn-frame-torso" onclick="setTelemetryFrame('torso')"
-              class="px-2 py-0.5 rounded-md bg-purple-500/25 text-purple-200 font-medium transition">
-              {Torso} 全局
-            </button>
-            <button id="btn-frame-shoulder" onclick="setTelemetryFrame('shoulder')"
-              class="px-2 py-0.5 rounded-md text-slate-400 hover:text-slate-200 font-medium transition">
-              {L0}/{R0} 肩部
-            </button>
-          </div>
-        </div>
-
-        <!-- 左右臂 TCP 位置並排對比卡片 -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3 font-mono">
-          <!-- 左臂卡片 -->
-          <div class="bg-slate-950/90 border border-amber-400/30 rounded-xl p-3">
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-xs font-bold text-amber-300 font-sans">左臂 TCP_L</span>
-              <span id="left-rpy-badge" class="text-[10px] text-slate-400">RPY: 0°, 0°, 0°</span>
-            </div>
-            <div class="grid grid-cols-3 gap-1.5 text-xs">
-              <div class="bg-slate-900/90 rounded-lg px-2 py-1">
-                <span class="text-[9px] text-rose-400 block">X (前)</span>
-                <span id="left-tcp-x" class="font-semibold text-slate-100">0.000</span>
-              </div>
-              <div class="bg-slate-900/90 rounded-lg px-2 py-1">
-                <span class="text-[9px] text-emerald-400 block">Y (左)</span>
-                <span id="left-tcp-y" class="font-semibold text-amber-300">+0.090</span>
-              </div>
-              <div class="bg-slate-900/90 rounded-lg px-2 py-1">
-                <span class="text-[9px] text-sky-400 block">Z (上)</span>
-                <span id="left-tcp-z" class="font-semibold text-slate-100">-0.560</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 右臂卡片 -->
-          <div class="bg-slate-950/90 border border-sky-400/30 rounded-xl p-3">
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-xs font-bold text-sky-300 font-sans">右臂 TCP_R</span>
-              <span id="right-rpy-badge" class="text-[10px] text-slate-400">RPY: 0°, 0°, 0°</span>
-            </div>
-            <div class="grid grid-cols-3 gap-1.5 text-xs">
-              <div class="bg-slate-900/90 rounded-lg px-2 py-1">
-                <span class="text-[9px] text-rose-400 block">X (前)</span>
-                <span id="right-tcp-x" class="font-semibold text-slate-100">0.000</span>
-              </div>
-              <div class="bg-slate-900/90 rounded-lg px-2 py-1">
-                <span class="text-[9px] text-emerald-400 block">Y (左)</span>
-                <span id="right-tcp-y" class="font-semibold text-sky-300">-0.090</span>
-              </div>
-              <div class="bg-slate-900/90 rounded-lg px-2 py-1">
-                <span class="text-[9px] text-sky-400 block">Z (上)</span>
-                <span id="right-tcp-z" class="font-semibold text-slate-100">-0.560</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 4x4 齊次變換矩陣檢視器 (可切換左臂 T_L 或右臂 T_R) -->
-        <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <div class="flex items-center gap-1.5">
-              <span class="text-[11px] text-slate-400">齊次變換矩陣：</span>
-              <button id="tab-matrix-left" onclick="setMatrixArm('left')"
-                class="text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/40 font-mono font-semibold transition">
-                左臂 T_L
+            <div class="sm:col-span-6 grid grid-cols-3 gap-1.5">
+              <button onclick="triggerJsonFileImport()" title="從本機選擇 .json 動作檔案"
+                class="py-1.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-slate-200 transition">
+                匯入 JSON
               </button>
-              <button id="tab-matrix-right" onclick="setMatrixArm('right')"
-                class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 font-mono transition">
-                右臂 T_R
+              <button onclick="openJsonModal()" title="檢視或編輯完整 JSON 程式碼"
+                class="py-1.5 px-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/50 text-[11px] font-semibold text-purple-200 transition">
+                編輯器
+              </button>
+              <button onclick="exportJsonFile()" title="匯出包含 deg 與 rad 角度、過渡與停留時間的 JSON 檔案"
+                class="py-1.5 px-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-[11px] font-semibold text-white transition shadow-sm">
+                匯出 JSON
               </button>
             </div>
-            <button onclick="copyMatrixToClipboard()" class="text-[11px] px-2.5 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
-              複製矩陣
-            </button>
           </div>
-          <div class="bg-slate-950 border border-slate-800 rounded-xl p-2 overflow-x-auto">
-            <table class="w-full text-right font-mono text-[11px] sm:text-xs border-collapse">
-              <tbody id="matrix-table-body" class="divide-y divide-slate-900">
-                <!-- 由 JavaScript 動態填入 4x4 數值 -->
-              </tbody>
-            </table>
+
+          <!-- 序列名稱、擷取與立即試播列 -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-1.5 flex-1 min-w-[160px]">
+              <label for="seq-name-input" class="text-[11px] text-slate-400 shrink-0">序列名稱:</label>
+              <input id="seq-name-input" type="text" value="dual_arm_wave_and_hold" onchange="onSequenceNameChange(this.value)"
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-400" />
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="captureCurrentPoseToKeyframe()"
+                class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition shadow-sm">
+                ＋ 擷取姿態
+              </button>
+              <button onclick="startSeqPlayback()"
+                class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white transition shadow-sm">
+                ▶ 試播
+              </button>
+            </div>
           </div>
-        </div>
-      </section>
+
+          <!-- 序列時間結構統計列 -->
+          <div class="grid grid-cols-4 gap-1.5 bg-slate-950/90 border border-slate-800 rounded-xl p-2 text-center font-mono">
+            <div>
+              <div class="text-[9px] text-slate-500 font-sans">關鍵影格</div>
+              <div id="stat-kf-count" class="text-xs font-bold text-slate-200">5 格</div>
+            </div>
+            <div>
+              <div class="text-[9px] text-sky-400/80 font-sans">過渡總時</div>
+              <div id="stat-trans-sec" class="text-xs font-bold text-sky-300">4.00s</div>
+            </div>
+            <div>
+              <div class="text-[9px] text-amber-400/80 font-sans">停留總時</div>
+              <div id="stat-hold-sec" class="text-xs font-bold text-amber-300">2.50s</div>
+            </div>
+            <div>
+              <div class="text-[9px] text-emerald-400/80 font-sans">單輪總長</div>
+              <div id="stat-total-sec" class="text-xs font-bold text-emerald-300">6.50s</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 關鍵影格卡片列表 -->
+        <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+              <span class="w-1.5 h-4 bg-amber-400 rounded-full"></span>
+              關鍵影格時間軸與停留設定
+            </h3>
+            <span class="text-[10px] text-slate-500">可調過渡時間、定點停留時間與插值曲線</span>
+          </div>
+          <div id="keyframe-list-container" class="flex flex-col gap-2.5">
+          </div>
+        </section>
+      </div>
 
     </div>
   </div>
 
+  <!-- JSON 動作序列檢視 / 編輯器彈窗 (Modal) -->
+  <div id="json-editor-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-950/75">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-100">動作 JSON 檔案檢視 / 編輯器</h3>
+          <p class="text-xs text-slate-400 mt-0.5">
+            支援 <span class="font-mono text-sky-300">transition_ms</span>（過渡時間）與 <span class="font-mono text-amber-300">hold_ms</span>（定點停留時間），套用時自動驗證並套用關節安全限位
+          </p>
+        </div>
+        <button onclick="closeJsonModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition">
+          ✕
+        </button>
+      </div>
+
+      <div class="p-4 flex-1 flex flex-col gap-2.5 overflow-hidden">
+        <div id="json-modal-status" class="hidden rounded-xl px-3.5 py-2 text-xs font-medium"></div>
+        <textarea id="json-editor-textarea" spellcheck="false"
+          class="w-full h-80 sm:h-96 bg-slate-950 border border-slate-700 rounded-xl p-3.5 font-mono text-xs text-emerald-300 leading-relaxed focus:outline-none focus:border-sky-500 resize-none"></textarea>
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-800 bg-slate-950/75 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <button onclick="formatJsonInModal()"
+            class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">
+            格式化 JSON
+          </button>
+          <button onclick="copyJsonFromModal()"
+            class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-amber-300 transition">
+            複製 JSON 程式碼
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="closeJsonModal()"
+            class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 transition">
+            關閉
+          </button>
+          <button onclick="applyJsonFromModal()"
+            class="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white transition shadow-md">
+            驗證並套用至時間軸
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 輕量提示氣泡 (取代 alert) -->
-  <div id="toast-msg" class="fixed bottom-5 right-5 bg-slate-800 border border-sky-500/50 text-slate-100 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium opacity-0 pointer-events-none transition-opacity duration-300 z-50">
-    已複製矩陣至剪貼簿
+  <div id="toast-msg" class="fixed bottom-24 right-5 bg-slate-800 border border-sky-500/60 text-slate-100 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+    提示訊息
   </div>
 
   <script>
@@ -620,7 +826,7 @@
       { id: 6, shortName: 'J7 腕側擺 (X)', axis: 'X', leftMin: -45,  leftMax: 45,  rightMin: -45,  rightMax: 45 },
     ];
 
-    // 雙臂矢狀面 (XZ) 鏡像對稱符號係數 (僅在「雙臂鏡像連動」或「左 → 右鏡像複製」時使用)
+    // 雙臂矢狀面 (XZ) 鏡像對稱符號係數
     const MIRROR_SIGNS = [1, -1, -1, 1, -1, 1, -1];
 
     // 左右臂完全獨立的 7-DoF 關節角度陣列 (弧度 rad)
@@ -655,107 +861,17 @@
       pushToServer: true,
     };
 
-    // 外接 JSON 連續動作庫狀態 (自動讀取 dual_arm_motions.json，亦支援 file:// 離線備援與手動匯入外部 .json)
-    const FALLBACK_MOTIONS_JSON = {
-      schema_version: '1.0',
-      description: '雙臂 7-DoF 人形機器人外部連續動作設定檔 (角度單位預設為度 deg)',
-      default_motion_id: 'async_safe_cruise',
-      motions: [
-        {
-          id: 'async_safe_cruise',
-          name: '雙臂前側方安全區異步巡航 (預設諧波軌跡)',
-          description: '雙臂於前側方安全作業區異步連續擺動，協調肘腕屈伸與 J6∈[-36°,36°] 四連桿推拉',
-          type: 'harmonic',
-          angle_unit: 'deg',
-          loop: true,
-          left: [
-            { joint: 'J1', offset: -46, amp: 16, freq: 1.15, wave: 'sin', phase_deg: 0 },
-            { joint: 'J2', offset: 42,  amp: 18, freq: 1.15, wave: 'cos', phase_deg: 0 },
-            { joint: 'J3', offset: -16, amp: 14, freq: 0.95, wave: 'sin', phase_deg: 0 },
-            { joint: 'J4', offset: -64, amp: 22, freq: 1.65, wave: 'cos', phase_deg: 0 },
-            { joint: 'J5', offset: 0,   amp: 45, freq: 1.40, wave: 'sin', phase_deg: 0 },
-            { joint: 'J6', offset: 0,   amp: 36, freq: 2.80, wave: 'sin', phase_deg: 0 },
-            { joint: 'J7', offset: 0,   amp: 26, freq: 2.10, wave: 'cos', phase_deg: 0 },
-          ],
-          right: [
-            { joint: 'J1', offset: -42, amp: 18,  freq: 1.05, wave: 'cos', phase_deg: 0 },
-            { joint: 'J2', offset: -38, amp: -18, freq: 1.05, wave: 'sin', phase_deg: 0 },
-            { joint: 'J3', offset: 16,  amp: 14,  freq: 0.85, wave: 'cos', phase_deg: 0 },
-            { joint: 'J4', offset: -60, amp: 24,  freq: 1.45, wave: 'sin', phase_deg: 0 },
-            { joint: 'J5', offset: 0,   amp: 65,  freq: 1.35, wave: 'cos', phase_deg: 0 },
-            { joint: 'J6', offset: 0,   amp: 32,  freq: 2.40, wave: 'cos', phase_deg: 0 },
-            { joint: 'J7', offset: 0,   amp: -24, freq: 1.90, wave: 'sin', phase_deg: 0 },
-          ],
-        },
-        {
-          id: 'welcome_wave_and_serve',
-          name: '雙臂迎賓揮手與前伸托舉 (關鍵幀循環)',
-          description: '左臂高舉側擺揮手，右臂同步於前下方穩定平端托舉並微調腕姿',
-          type: 'keyframes',
-          angle_unit: 'deg',
-          loop: true,
-          easing: 'cosine',
-          keyframes: [
-            { label: '起始展開預備', duration: 1.1, left_deg: [-75, 42, 10, -78, -10, 15, -10], right_deg: [-42, -22, 0, -88, 0, 18, 0] },
-            { label: '左臂外擺揮手 / 右臂前伸', duration: 0.75, left_deg: [-88, 62, 18, -62, -15, 28, -22], right_deg: [-54, -26, -8, -76, 12, 24, 10] },
-            { label: '左臂內收揮手 / 右臂微收', duration: 0.75, left_deg: [-82, 34, 6, -86, -5, -18, 20], right_deg: [-38, -18, 6, -94, -10, 12, -10] },
-            { label: '左臂再次外擺 / 右臂平舉', duration: 0.75, left_deg: [-90, 64, 16, -64, -12, 26, -20], right_deg: [-48, -24, 0, -82, 0, 20, 0] },
-          ],
-        },
-        {
-          id: 'four_bar_wrist_demo',
-          name: '前臂四連桿 J6 推拉與腕部協調測試',
-          description: '雙臂抬至胸前視野最佳區，展示雙平行推拉四連桿與 J5/J6/J7 聯動',
-          type: 'keyframes',
-          angle_unit: 'deg',
-          loop: true,
-          easing: 'cosine',
-          keyframes: [
-            { label: '抬臂至前側觀察位', duration: 1.1, left_deg: [-55, 36, -15, -85, 0, -35, 0], right_deg: [-55, -36, 15, -85, 0, 35, 0] },
-            { label: '四連桿正向推拉 + 前臂外旋', duration: 0.9, left_deg: [-55, 38, -10, -80, 45, 36, 25], right_deg: [-55, -38, 10, -80, -45, -36, -25] },
-            { label: '四連桿反向推拉 + 前臂內旋', duration: 0.9, left_deg: [-50, 32, -20, -90, -45, -36, -25], right_deg: [-50, -32, 20, -90, 45, 36, 25] },
-            { label: '中位回歸過渡', duration: 0.8, left_deg: [-55, 36, -15, -85, 0, 0, 0], right_deg: [-55, -36, 15, -85, 0, 0, 0] },
-          ],
-        },
-        {
-          id: 'alternating_arc_sweep',
-          name: '雙臂前側交替畫弧巡航',
-          description: '左右臂前後交替伸展與回收，全程保持於軀幹前側安全工作空間',
-          type: 'keyframes',
-          angle_unit: 'deg',
-          loop: true,
-          easing: 'cosine',
-          keyframes: [
-            { label: '左臂前伸 / 右臂後收', duration: 1.2, left_deg: [-72, 28, -12, -45, 25, 20, 15], right_deg: [-25, -32, 15, -95, -25, -15, -12] },
-            { label: '雙臂中位交會', duration: 0.9, left_deg: [-48, 42, -18, -72, 0, 0, 0], right_deg: [-48, -42, 18, -72, 0, 0, 0] },
-            { label: '右臂前伸 / 左臂後收', duration: 1.2, left_deg: [-25, 32, -15, -95, 25, -15, 12], right_deg: [-72, -28, 12, -45, -25, 20, -15] },
-            { label: '雙臂外側展開過渡', duration: 0.9, left_deg: [-45, 55, -10, -65, -20, 18, -10], right_deg: [-45, -55, 10, -65, 20, 18, 10] },
-          ],
-        },
-      ],
-    };
-
-    let loadedMotions = [];
-    let selectedMotionId = 'async_safe_cruise';
-    let demoSpeedMultiplier = 1.0;
-
     // 雙臂異步連續演示狀態
     let asyncDemoActive = false;
     let asyncDemoStartTime = 0;
-    let demoInitialLeftRad = [...qLeft];
-    let demoInitialRightRad = [...qRight];
-    let lastDemoStepLabel = '';
 
-    // Flask 後端全局變量雙向同步狀態 (若無後端則自動退回純前端 JS 獨立模式)
+    // Flask 後端全局變量雙向同步狀態
     let flaskConnected = false;
     let serverStateVersion = 0;
     let isSyncingFromServer = false;
     let lastPushTimestamp = 0;
     let pendingPushTimer = null;
 
-    /**
-     * 將關節弧度限制在該手臂與該關節的物理活動範圍內
-     */
     function clampJointAngle(side, idx, radVal) {
       const cfg = JOINT_BASE_CONFIGS[idx];
       const minDeg = side === 'left' ? cfg.leftMin : cfg.rightMin;
@@ -769,381 +885,967 @@
       return qArr.map((val, idx) => clampJointAngle(side, idx, val));
     }
 
+    function clampDegArray(side, degArr) {
+      return JOINT_BASE_CONFIGS.map((cfg, idx) => {
+        const minDeg = side === 'left' ? cfg.leftMin : cfg.rightMin;
+        const maxDeg = side === 'left' ? cfg.leftMax : cfg.rightMax;
+        const v = Number(degArr[idx]);
+        if (!Number.isFinite(v)) return 0;
+        return Math.round(Math.max(minDeg, Math.min(maxDeg, v)) * 10) / 10;
+      });
+    }
+
     /**
      * ============================================================================
-     * 1.2 外接 JSON 動作檔解析、切換與評估引擎
+     * 1.2 動作序列設計器與「停留時間 + C² 零頓挫平滑接合」播放引擎
      * ============================================================================
      */
-    function normalizeMotionLibrary(rawData) {
-      let rawList = [];
-      let defaultId = null;
+    const BUILT_IN_SEQ_PRESETS = {
+      wave_and_hold: {
+        name: 'dual_arm_wave_and_hold',
+        description: '範例 1：雙臂揮手致意與停頓（包含到達定位後的定點停留 hold_ms 與五次多項式零頓挫接合）',
+        angle_unit: 'deg',
+        loop: true,
+        link_lengths: { W: 0.18, L1: 0.20, L2: 0.20, L3: 0.16, J1_cant_deg: 10 },
+        keyframes: [
+          {
+            name: '自然垂放待命',
+            transition_ms: 850,
+            hold_ms: 500,
+            easing: 'minimumJerk',
+            left_deg: [0, 0, 0, 0, 0, 0, 0],
+            right_deg: [0, 0, 0, 0, 0, 0, 0],
+          },
+          {
+            name: '左高舉揮手預備 / 右前屈托舉',
+            transition_ms: 1100,
+            hold_ms: 600,
+            easing: 'minimumJerk',
+            left_deg: [-115, 45, 15, -75, -15, 25, -15],
+            right_deg: [-45, -18, 0, -95, 0, 20, 0],
+          },
+          {
+            name: '左臂外擺揮手與短暫定格',
+            transition_ms: 650,
+            hold_ms: 350,
+            easing: 'minimumJerk',
+            left_deg: [-115, 68, 22, -62, -20, 32, -22],
+            right_deg: [-48, -22, -6, -92, 8, 22, 6],
+          },
+          {
+            name: '左臂內收揮手與短暫定格',
+            transition_ms: 650,
+            hold_ms: 350,
+            easing: 'minimumJerk',
+            left_deg: [-115, 34, 8, -82, -10, -18, 18],
+            right_deg: [-42, -16, 4, -96, -8, 18, -6],
+          },
+          {
+            name: '致意完成定點展示',
+            transition_ms: 750,
+            hold_ms: 700,
+            easing: 'minimumJerk',
+            left_deg: [-115, 48, 15, -75, -15, 22, -12],
+            right_deg: [-45, -18, 0, -95, 0, 20, 0],
+          },
+        ],
+      },
+      asym_lift_show: {
+        name: 'dual_arm_asym_lift_show',
+        description: '範例 2：非對稱托舉與展示（前側方雙臂協同承接、舉升展示與停留確認）',
+        angle_unit: 'deg',
+        loop: true,
+        link_lengths: { W: 0.18, L1: 0.20, L2: 0.20, L3: 0.16, J1_cant_deg: 10 },
+        keyframes: [
+          {
+            name: '預備起始位',
+            transition_ms: 800,
+            hold_ms: 400,
+            easing: 'minimumJerk',
+            left_deg: [-15, 12, 0, -35, 0, 0, 0],
+            right_deg: [-15, -12, 0, -35, 0, 0, 0],
+          },
+          {
+            name: '雙臂前側方協同托舉',
+            transition_ms: 1150,
+            hold_ms: 850,
+            easing: 'minimumJerk',
+            left_deg: [-62, 24, -22, -72, 35, 18, 12],
+            right_deg: [-62, -24, 22, -72, -35, 18, -12],
+          },
+          {
+            name: '左高舉展示 / 右前屈穩托',
+            transition_ms: 1000,
+            hold_ms: 900,
+            easing: 'minimumJerk',
+            left_deg: [-95, 58, 12, -55, -20, 24, -14],
+            right_deg: [-40, -28, 10, -95, -18, 22, 10],
+          },
+          {
+            name: '雙臂平穩收回待命',
+            transition_ms: 950,
+            hold_ms: 450,
+            easing: 'minimumJerk',
+            left_deg: [-15, 12, 0, -35, 0, 0, 0],
+            right_deg: [-15, -12, 0, -35, 0, 0, 0],
+          },
+        ],
+      },
+      spread_fourbar: {
+        name: 'dual_arm_spread_fourbar_test',
+        description: '範例 3：雙臂側展與四連桿測試（前臂抬起展示 J6 雙平行推拉連桿 ±36° 精細推拉與停留）',
+        angle_unit: 'deg',
+        loop: true,
+        link_lengths: { W: 0.18, L1: 0.20, L2: 0.20, L3: 0.16, J1_cant_deg: 10 },
+        keyframes: [
+          {
+            name: '雙臂側平舉基準位',
+            transition_ms: 950,
+            hold_ms: 600,
+            easing: 'minimumJerk',
+            left_deg: [0, 88, 0, -20, 0, 0, 0],
+            right_deg: [0, -88, 0, -20, 0, 0, 0],
+          },
+          {
+            name: '前臂抬起四連桿觀察位',
+            transition_ms: 950,
+            hold_ms: 650,
+            easing: 'minimumJerk',
+            left_deg: [-42, 34, -24, -88, 35, 0, 0],
+            right_deg: [-42, -34, 24, -88, -35, 0, 0],
+          },
+          {
+            name: '腕部上俯拉動 (J6 = +36°)',
+            transition_ms: 750,
+            hold_ms: 650,
+            easing: 'minimumJerk',
+            left_deg: [-42, 34, -24, -88, 35, 36, 20],
+            right_deg: [-42, -34, 24, -88, -35, 36, -20],
+          },
+          {
+            name: '腕部下壓推動 (J6 = -36°)',
+            transition_ms: 850,
+            hold_ms: 650,
+            easing: 'minimumJerk',
+            left_deg: [-42, 34, -24, -88, 35, -36, -20],
+            right_deg: [-42, -34, 24, -88, -35, -36, 20],
+          },
+        ],
+      },
+    };
 
-      if (Array.isArray(rawData)) {
-        rawList = rawData;
-      } else if (rawData && typeof rawData === 'object') {
-        if (Array.isArray(rawData.motions)) {
-          rawList = rawData.motions;
-          defaultId = rawData.default_motion_id || null;
-        } else if (Array.isArray(rawData.keyframes) || Array.isArray(rawData.left)) {
-          rawList = [rawData];
-        }
+    let motionSequence = JSON.parse(JSON.stringify(BUILT_IN_SEQ_PRESETS.wave_and_hold));
+    let activeKeyframeIndex = 0;
+
+    let seqPlayer = {
+      isPlaying: false,
+      elapsedMs: 0,
+      lastFrameTs: 0,
+      entryLeftRad: [0, 0, 0, 0, 0, 0, 0],
+      entryRightRad: [0, 0, 0, 0, 0, 0, 0],
+      hasCompletedFirstPass: false,
+    };
+
+    function evalJointEasing(u, easingType) {
+      const t = Math.max(0, Math.min(1, u));
+      if (easingType === 'linear') {
+        return t;
       }
-
-      if (rawList.length === 0) {
-        throw new Error('JSON 中找不到有效的 motions 或 keyframes 陣列');
+      if (easingType === 'easeInOutSine') {
+        return -(Math.cos(Math.PI * t) - 1) / 2;
       }
+      if (easingType === 'easeInOutCubic') {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+      // minimumJerk 五次多項式 C² 平滑接合
+      const t3 = t * t * t;
+      return t3 * (10 + t * (-15 + 6 * t));
+    }
 
-      const normalized = rawList.map((m, idx) => {
-        const id = String(m.id || `motion_${idx + 1}`);
-        const name = String(m.name || id);
-        const description = String(m.description || '');
-        const angleUnit = m.angle_unit === 'rad' ? 'rad' : 'deg';
-        const loop = m.loop !== undefined ? Boolean(m.loop) : true;
-        const type = m.type === 'harmonic' || (!Array.isArray(m.keyframes) && Array.isArray(m.left))
-          ? 'harmonic'
-          : 'keyframes';
-
-        if (type === 'harmonic') {
-          if (!Array.isArray(m.left) || m.left.length !== 7 || !Array.isArray(m.right) || m.right.length !== 7) {
-            throw new Error(`動作「${name}」的 harmonic left/right 必須包含 7 個關節參數`);
-          }
-          return { id, name, description, type, angleUnit, loop, left: m.left, right: m.right };
-        }
-
-        if (!Array.isArray(m.keyframes) || m.keyframes.length === 0) {
-          throw new Error(`動作「${name}」缺少 keyframes 關鍵幀資料`);
-        }
-
-        const keyframes = m.keyframes.map((kf, kIdx) => {
-          const leftArr = Array.isArray(kf.left_deg)
-            ? kf.left_deg
-            : Array.isArray(kf.left_rad)
-              ? kf.left_rad
-              : Array.isArray(kf.left)
-                ? kf.left
-                : null;
-          const rightArr = Array.isArray(kf.right_deg)
-            ? kf.right_deg
-            : Array.isArray(kf.right_rad)
-              ? kf.right_rad
-              : Array.isArray(kf.right)
-                ? kf.right
-                : null;
-
-          const unitForFrame = Array.isArray(kf.left_rad) || Array.isArray(kf.right_rad)
-            ? 'rad'
-            : Array.isArray(kf.left_deg) || Array.isArray(kf.right_deg)
-              ? 'deg'
-              : angleUnit;
-
-          if (leftArr && leftArr.length !== 7) {
-            throw new Error(`動作「${name}」第 ${kIdx + 1} 幀左臂角度數量須為 7`);
-          }
-          if (rightArr && rightArr.length !== 7) {
-            throw new Error(`動作「${name}」第 ${kIdx + 1} 幀右臂角度數量須為 7`);
-          }
-
-          return {
-            label: String(kf.label || `關鍵幀 #${kIdx + 1}`),
-            duration: Math.max(0.05, Number(kf.duration ?? kf.duration_s ?? 1.0) || 1.0),
-            easing: String(kf.easing || m.easing || 'cosine'),
-            leftRad: leftArr
-              ? leftArr.map((v) => (unitForFrame === 'rad' ? Number(v) : (Number(v) * Math.PI) / 180))
-              : null,
-            rightRad: rightArr
-              ? rightArr.map((v) => (unitForFrame === 'rad' ? Number(v) : (Number(v) * Math.PI) / 180))
-              : null,
-          };
-        });
-
+    function buildSeqTimelineLayout() {
+      const kfs = motionSequence.keyframes || [];
+      let totalMs = 0;
+      let totalTransMs = 0;
+      let totalHoldMs = 0;
+      const segments = kfs.map((kf, idx) => {
+        const transMs = Math.max(50, Number(kf.transition_ms) || 800);
+        const holdMs = Math.max(0, Number(kf.hold_ms) || 0);
+        const startMs = totalMs;
+        const transEndMs = startMs + transMs;
+        const holdEndMs = transEndMs + holdMs;
+        totalMs = holdEndMs;
+        totalTransMs += transMs;
+        totalHoldMs += holdMs;
         return {
-          id,
-          name,
-          description,
-          type: 'keyframes',
-          angleUnit,
-          loop,
-          easing: String(m.easing || 'cosine'),
-          keyframes,
+          index: idx,
+          name: kf.name || `影格 #${idx + 1}`,
+          easing: kf.easing || 'minimumJerk',
+          transMs,
+          holdMs,
+          startMs,
+          transEndMs,
+          holdEndMs,
+          targetLeftDeg: kf.left_deg,
+          targetRightDeg: kf.right_deg,
         };
       });
-
-      return { motions: normalized, defaultId };
+      return { totalMs, totalTransMs, totalHoldMs, segments };
     }
 
-    function applyMotionLibrary(rawData, sourceName, showNotification = false) {
-      const { motions, defaultId } = normalizeMotionLibrary(rawData);
-      loadedMotions = motions;
+    function updateSequenceSummaryUI() {
+      const { totalMs, totalTransMs, totalHoldMs, segments } = buildSeqTimelineLayout();
+      const count = segments.length;
 
-      const badge = document.getElementById('json-source-badge');
-      if (badge) badge.textContent = sourceName;
+      const tabBadge = document.getElementById('tab-kf-count-badge');
+      if (tabBadge) tabBadge.textContent = `${count} 格`;
 
-      const selectEl = document.getElementById('motion-select');
-      if (selectEl) {
-        selectEl.innerHTML = '';
-        loadedMotions.forEach((m) => {
-          const opt = document.createElement('option');
-          opt.value = m.id;
-          const tag = m.type === 'harmonic' ? '[諧波]' : `[${m.keyframes.length}幀]`;
-          opt.textContent = `${tag} ${m.name}`;
-          selectEl.appendChild(opt);
-        });
+      const quickInfo = document.getElementById('quick-capture-seq-info');
+      if (quickInfo) {
+        quickInfo.textContent = `目標序列：${motionSequence.name || 'dual_arm_motion'} (${count} 格 · 總長 ${(totalMs / 1000).toFixed(2)}s)`;
       }
 
-      const targetId =
-        loadedMotions.some((m) => m.id === selectedMotionId)
-          ? selectedMotionId
-          : defaultId && loadedMotions.some((m) => m.id === defaultId)
-            ? defaultId
-            : loadedMotions[0].id;
-
-      selectedMotionId = targetId;
-      if (selectEl) selectEl.value = targetId;
-      syncSelectedMotionUI();
-
-      if (asyncDemoActive) {
-        asyncDemoStartTime = performance.now();
-        demoInitialLeftRad = [...qLeft];
-        demoInitialRightRad = [...qRight];
-        lastDemoStepLabel = '';
-      }
-
-      if (showNotification) {
-        showToast(`已載入 ${sourceName}（共 ${loadedMotions.length} 組連續動作）`);
-      }
+      const statKf = document.getElementById('stat-kf-count');
+      const statTrans = document.getElementById('stat-trans-sec');
+      const statHold = document.getElementById('stat-hold-sec');
+      const statTotal = document.getElementById('stat-total-sec');
+      if (statKf) statKf.textContent = `${count} 格`;
+      if (statTrans) statTrans.textContent = `${(totalTransMs / 1000).toFixed(2)}s`;
+      if (statHold) statHold.textContent = `${(totalHoldMs / 1000).toFixed(2)}s`;
+      if (statTotal) statTotal.textContent = `${(totalMs / 1000).toFixed(2)}s`;
     }
 
-    function getActiveMotion() {
-      return loadedMotions.find((m) => m.id === selectedMotionId) || loadedMotions[0] || null;
+    function onSequenceNameChange(rawName) {
+      motionSequence.name = String(rawName).trim() || 'dual_arm_motion';
+      updateSequenceSummaryUI();
     }
 
-    function syncSelectedMotionUI() {
-      const m = getActiveMotion();
-      if (!m) return;
-      const titleEl = document.getElementById('demo-btn-title');
-      const descEl = document.getElementById('demo-motion-desc');
-      const loopCb = document.getElementById('demo-loop-checkbox');
-      if (titleEl) titleEl.textContent = m.name;
-      if (descEl) {
-        descEl.textContent = m.description || (m.type === 'harmonic'
-          ? '諧波連續軌跡參數模式'
-          : `關鍵幀序列模式（共 ${m.keyframes.length} 個關鍵幀）`);
-      }
-      if (loopCb) loopCb.checked = m.loop;
-    }
+    function evaluateSequenceAtTime(timeMs, pushToServer = true) {
+      const { totalMs, segments } = buildSeqTimelineLayout();
+      const timeLabel = document.getElementById('hud-seq-time-label');
+      const phaseBadge = document.getElementById('hud-seq-phase-badge');
 
-    function onMotionSelectionChange() {
-      const selectEl = document.getElementById('motion-select');
-      if (!selectEl) return;
-      selectedMotionId = selectEl.value;
-      syncSelectedMotionUI();
-
-      if (asyncDemoActive) {
-        asyncDemoStartTime = performance.now();
-        demoInitialLeftRad = [...qLeft];
-        demoInitialRightRad = [...qRight];
-        lastDemoStepLabel = '';
-        const m = getActiveMotion();
-        if (m) showToast(`已切換連續動作：${m.name}`);
-      }
-    }
-
-    function onDemoSpeedChange() {
-      const sel = document.getElementById('demo-speed-select');
-      const nextSpeed = sel ? parseFloat(sel.value) : 1.0;
-      if (!Number.isFinite(nextSpeed) || nextSpeed <= 0) return;
-      if (asyncDemoActive) {
-        const now = performance.now();
-        const elapsedScaled = ((now - asyncDemoStartTime) / 1000) * demoSpeedMultiplier;
-        asyncDemoStartTime = now - (elapsedScaled / nextSpeed) * 1000;
-      }
-      demoSpeedMultiplier = nextSpeed;
-    }
-
-    async function loadDefaultMotionsJson(userTriggered = false) {
-      if (window.location.protocol === 'file:') {
-        applyMotionLibrary(FALLBACK_MOTIONS_JSON, 'dual_arm_motions.json (內建)', userTriggered);
-        if (userTriggered) {
-          showToast('目前為本機 file:// 開啟，已載入內建預設動作（可用「匯入 JSON 檔」讀取任意外部 JSON）');
-        }
+      if (segments.length === 0 || totalMs <= 0) {
+        if (timeLabel) timeLabel.textContent = '0.00s / 0.00s';
+        if (phaseBadge) phaseBadge.textContent = '無關鍵影格';
         return;
       }
 
-      try {
-        const res = await fetch('./dual_arm_motions.json', { cache: 'no-store' });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        applyMotionLibrary(data, 'dual_arm_motions.json', userTriggered);
-      } catch (err) {
-        applyMotionLibrary(FALLBACK_MOTIONS_JSON, 'dual_arm_motions.json (預設)', false);
-        if (userTriggered) {
-          showToast('同目錄未找到 dual_arm_motions.json，已使用內建預設動作組');
+      const clampedMs = Math.max(0, Math.min(totalMs, timeMs));
+      seqPlayer.elapsedMs = clampedMs;
+
+      if (timeLabel) {
+        timeLabel.textContent = `${(clampedMs / 1000).toFixed(2)}s / ${(totalMs / 1000).toFixed(2)}s`;
+      }
+
+      let seg = segments[segments.length - 1];
+      for (let i = 0; i < segments.length; i++) {
+        if (clampedMs <= segments[i].holdEndMs || i === segments.length - 1) {
+          seg = segments[i];
+          break;
         }
       }
-    }
 
-    function handleExternalJsonUpload(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const parsed = JSON.parse(String(e.target.result || ''));
-          applyMotionLibrary(parsed, file.name, true);
-        } catch (err) {
-          showToast(`JSON 格式錯誤：${err.message}`);
-        } finally {
-          event.target.value = '';
+      const degToRad = (d) => (d * Math.PI) / 180;
+      const targetLeftRad = clampJointLimits('left', seg.targetLeftDeg.map(degToRad));
+      const targetRightRad = clampJointLimits('right', seg.targetRightDeg.map(degToRad));
+
+      let fromLeftRad, fromRightRad;
+      if (seg.index === 0) {
+        if (seqPlayer.hasCompletedFirstPass) {
+          const lastSeg = segments[segments.length - 1];
+          fromLeftRad = clampJointLimits('left', lastSeg.targetLeftDeg.map(degToRad));
+          fromRightRad = clampJointLimits('right', lastSeg.targetRightDeg.map(degToRad));
+        } else {
+          fromLeftRad = seqPlayer.entryLeftRad;
+          fromRightRad = seqPlayer.entryRightRad;
         }
-      };
-      reader.readAsText(file, 'utf-8');
-    }
-
-    function copyCurrentPoseAsJsonKeyframe() {
-      const degL = qLeft.map((r) => Number(((r * 180) / Math.PI).toFixed(1)));
-      const degR = qRight.map((r) => Number(((r * 180) / Math.PI).toFixed(1)));
-      const snippetObj = {
-        label: '自訂姿態關鍵幀',
-        duration: 1.0,
-        left_deg: degL,
-        right_deg: degR,
-      };
-      const jsonText = JSON.stringify(snippetObj, null, 2);
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(jsonText)
-          .then(() => showToast('已複製目前雙臂姿態為 JSON 關鍵幀片段'))
-          .catch(() => fallbackCopyText(jsonText, 'JSON 關鍵幀'));
       } else {
-        fallbackCopyText(jsonText, 'JSON 關鍵幀');
-      }
-    }
-
-    function applyEasing(u, mode) {
-      const t = Math.max(0, Math.min(1, u));
-      if (mode === 'linear') return t;
-      if (mode === 'cubic') return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      return 0.5 - 0.5 * Math.cos(Math.PI * t); // 預設 cosine C1 平滑緩動
-    }
-
-    function evaluateHarmonicMotion(motion, tSec) {
-      const toRad = (v) => (motion.angleUnit === 'rad' ? v : (v * Math.PI) / 180);
-      const evalSide = (paramsArr, side) =>
-        paramsArr.map((p, idx) => {
-          const offset = Number(p.offset || 0);
-          const amp = Number(p.amp || 0);
-          const freq = Number(p.freq || 1);
-          const phaseRad = ((Number(p.phase_deg || 0)) * Math.PI) / 180;
-          const waveVal = p.wave === 'cos'
-            ? Math.cos(freq * tSec + phaseRad)
-            : Math.sin(freq * tSec + phaseRad);
-          return clampJointAngle(side, idx, toRad(offset + amp * waveVal));
-        });
-
-      return {
-        left: evalSide(motion.left, 'left'),
-        right: evalSide(motion.right, 'right'),
-        stepLabel: '諧波連續軌跡運行中',
-        finished: false,
-      };
-    }
-
-    function evaluateKeyframeMotion(motion, tSec, loopEnabled) {
-      const frames = motion.keyframes;
-      const n = frames.length;
-
-      // 解析每一幀完整目標弧度 (若單幀省略某側則沿用前一幀)
-      const resolvedFrames = [];
-      let prevL = [...demoInitialLeftRad];
-      let prevR = [...demoInitialRightRad];
-      for (let i = 0; i < n; i++) {
-        const curL = frames[i].leftRad ? [...frames[i].leftRad] : [...prevL];
-        const curR = frames[i].rightRad ? [...frames[i].rightRad] : [...prevR];
-        resolvedFrames.push({
-          label: frames[i].label,
-          duration: frames[i].duration,
-          easing: frames[i].easing,
-          left: curL,
-          right: curR,
-        });
-        prevL = curL;
-        prevR = curR;
+        const prevSeg = segments[seg.index - 1];
+        fromLeftRad = clampJointLimits('left', prevSeg.targetLeftDeg.map(degToRad));
+        fromRightRad = clampJointLimits('right', prevSeg.targetRightDeg.map(degToRad));
       }
 
-      // 階段 0：從啟動當下姿態平滑過渡至第 1 幀 (resolvedFrames[0])
-      const d0 = resolvedFrames[0].duration;
-      if (tSec < d0) {
-        const alpha = applyEasing(tSec / d0, resolvedFrames[0].easing);
-        return {
-          left: demoInitialLeftRad.map((s, i) => clampJointAngle('left', i, s + (resolvedFrames[0].left[i] - s) * alpha)),
-          right: demoInitialRightRad.map((s, i) => clampJointAngle('right', i, s + (resolvedFrames[0].right[i] - s) * alpha)),
-          stepLabel: `過渡至：${resolvedFrames[0].label}`,
-          finished: false,
-        };
-      }
-
-      if (n === 1) {
-        return {
-          left: resolvedFrames[0].left.map((v, i) => clampJointAngle('left', i, v)),
-          right: resolvedFrames[0].right.map((v, i) => clampJointAngle('right', i, v)),
-          stepLabel: resolvedFrames[0].label,
-          finished: !loopEnabled,
-        };
-      }
-
-      // 建立單輪段落表：0->1, 1->2, ..., (n-2)->(n-1)，若循環則加上 (n-1)->0
-      const segments = [];
-      for (let i = 0; i < n - 1; i++) {
-        segments.push({
-          from: resolvedFrames[i],
-          to: resolvedFrames[i + 1],
-          duration: resolvedFrames[i + 1].duration,
-          easing: resolvedFrames[i + 1].easing,
-        });
-      }
-      if (loopEnabled) {
-        segments.push({
-          from: resolvedFrames[n - 1],
-          to: resolvedFrames[0],
-          duration: resolvedFrames[0].duration,
-          easing: resolvedFrames[0].easing,
-        });
-      }
-
-      const cycleDuration = segments.reduce((acc, s) => acc + s.duration, 0);
-      const tAfter = tSec - d0;
-
-      if (!loopEnabled && tAfter >= cycleDuration) {
-        const last = resolvedFrames[n - 1];
-        return {
-          left: last.left.map((v, i) => clampJointAngle('left', i, v)),
-          right: last.right.map((v, i) => clampJointAngle('right', i, v)),
-          stepLabel: `已完成：${last.label}`,
-          finished: true,
-        };
-      }
-
-      let tInCycle = loopEnabled ? (tAfter % cycleDuration) : tAfter;
-      for (let sIdx = 0; sIdx < segments.length; sIdx++) {
-        const seg = segments[sIdx];
-        if (tInCycle <= seg.duration || sIdx === segments.length - 1) {
-          const u = seg.duration > 0 ? tInCycle / seg.duration : 1;
-          const alpha = applyEasing(u, seg.easing);
-          return {
-            left: seg.from.left.map((s, i) => clampJointAngle('left', i, s + (seg.to.left[i] - s) * alpha)),
-            right: seg.from.right.map((s, i) => clampJointAngle('right', i, s + (seg.to.right[i] - s) * alpha)),
-            stepLabel: seg.to.label,
-            finished: false,
-          };
+      if (clampedMs < seg.transEndMs) {
+        const rawU = (clampedMs - seg.startMs) / seg.transMs;
+        const alpha = evalJointEasing(rawU, seg.easing);
+        for (let j = 0; j < 7; j++) {
+          qLeft[j] = clampJointAngle('left', j, fromLeftRad[j] + (targetLeftRad[j] - fromLeftRad[j]) * alpha);
+          qRight[j] = clampJointAngle('right', j, fromRightRad[j] + (targetRightRad[j] - fromRightRad[j]) * alpha);
         }
-        tInCycle -= seg.duration;
+        if (phaseBadge) {
+          const pct = Math.round(rawU * 100);
+          phaseBadge.className = 'text-[11px] font-mono px-2.5 py-0.5 rounded-lg bg-sky-500/20 text-sky-200 border border-sky-400/50';
+          phaseBadge.textContent = `移動過渡中 · #${seg.index + 1}「${seg.name}」 (${pct}%)`;
+        }
+      } else {
+        for (let j = 0; j < 7; j++) {
+          qLeft[j] = targetLeftRad[j];
+          qRight[j] = targetRightRad[j];
+        }
+        const remainHoldSec = Math.max(0, (seg.holdEndMs - clampedMs) / 1000);
+        if (phaseBadge) {
+          phaseBadge.className = 'text-[11px] font-mono px-2.5 py-0.5 rounded-lg bg-amber-500/20 text-amber-200 border border-amber-400/50';
+          phaseBadge.textContent = `定點停留中 HOLD · #${seg.index + 1}「${seg.name}」 剩餘 ${remainHoldSec.toFixed(2)}s`;
+        }
       }
 
+      if (activeKeyframeIndex !== seg.index) {
+        activeKeyframeIndex = seg.index;
+        highlightActiveKeyframeCard();
+      }
+
+      updateTimelineScrubberCursor(clampedMs, totalMs);
+      syncAllSliders();
+      updateArmAndTelemetry(pushToServer);
+    }
+
+    function renderTimelineSegmentsBar() {
+      const bar = document.getElementById('hud-timeline-bar');
+      if (!bar) return;
+      const { totalMs, segments } = buildSeqTimelineLayout();
+      bar.innerHTML = '';
+
+      if (segments.length === 0 || totalMs <= 0) {
+        const cursor = document.createElement('div');
+        cursor.id = 'hud-timeline-cursor';
+        cursor.className = 'absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_8px_#fff] pointer-events-none';
+        cursor.style.left = '0%';
+        bar.appendChild(cursor);
+        updateSequenceSummaryUI();
+        return;
+      }
+
+      segments.forEach((seg, idx) => {
+        const transPct = (seg.transMs / totalMs) * 100;
+        const holdPct = (seg.holdMs / totalMs) * 100;
+
+        const transBlock = document.createElement('div');
+        transBlock.style.width = `${transPct}%`;
+        transBlock.title = `#${idx + 1} ${seg.name} · 過渡 ${seg.transMs}ms (${seg.easing})`;
+        transBlock.className = 'h-full bg-sky-500/75 hover:bg-sky-400 transition-colors border-r border-slate-950/60';
+        bar.appendChild(transBlock);
+
+        if (seg.holdMs > 0) {
+          const holdBlock = document.createElement('div');
+          holdBlock.style.width = `${holdPct}%`;
+          holdBlock.title = `#${idx + 1} ${seg.name} · 定點停留 ${seg.holdMs}ms`;
+          holdBlock.className = 'h-full bg-amber-400/85 hover:bg-amber-300 transition-colors border-r border-slate-950/80';
+          bar.appendChild(holdBlock);
+        }
+      });
+
+      const cursor = document.createElement('div');
+      cursor.id = 'hud-timeline-cursor';
+      cursor.className = 'absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_10px_#ffffff] pointer-events-none z-10';
+      cursor.style.left = `${totalMs > 0 ? (seqPlayer.elapsedMs / totalMs) * 100 : 0}%`;
+      bar.appendChild(cursor);
+
+      const timeLabel = document.getElementById('hud-seq-time-label');
+      if (timeLabel) {
+        timeLabel.textContent = `${(seqPlayer.elapsedMs / 1000).toFixed(2)}s / ${(totalMs / 1000).toFixed(2)}s`;
+      }
+      updateSequenceSummaryUI();
+    }
+
+    function updateTimelineScrubberCursor(elapsedMs, totalMs) {
+      const cursor = document.getElementById('hud-timeline-cursor');
+      if (!cursor) return;
+      const pct = totalMs > 0 ? Math.max(0, Math.min(100, (elapsedMs / totalMs) * 100)) : 0;
+      cursor.style.left = `${pct}%`;
+    }
+
+    function startSeqPlayback() {
+      if (!motionSequence.keyframes || motionSequence.keyframes.length === 0) {
+        showToast('請先新增至少 1 個關鍵影格');
+        return;
+      }
+
+      stopAsyncDemo();
+      animLeft.active = false;
+      animRight.active = false;
+      setControlMode('independent');
+
+      const { totalMs } = buildSeqTimelineLayout();
+      if (seqPlayer.elapsedMs <= 1 || seqPlayer.elapsedMs >= totalMs) {
+        seqPlayer.elapsedMs = 0;
+        seqPlayer.entryLeftRad = [...qLeft];
+        seqPlayer.entryRightRad = [...qRight];
+        seqPlayer.hasCompletedFirstPass = false;
+      }
+
+      seqPlayer.isPlaying = true;
+      seqPlayer.lastFrameTs = performance.now();
+      updateSeqPlayButtonUI();
+    }
+
+    function pauseSeqPlayback() {
+      if (!seqPlayer.isPlaying) return;
+      seqPlayer.isPlaying = false;
+      updateSeqPlayButtonUI();
+      const phaseBadge = document.getElementById('hud-seq-phase-badge');
+      if (phaseBadge) {
+        phaseBadge.className = 'text-[11px] font-mono px-2.5 py-0.5 rounded-lg bg-slate-800 text-amber-300 border border-amber-400/40';
+        phaseBadge.textContent = `已暫停 · ${(seqPlayer.elapsedMs / 1000).toFixed(2)}s`;
+      }
+    }
+
+    function toggleSeqPlayback() {
+      if (seqPlayer.isPlaying) {
+        pauseSeqPlayback();
+      } else {
+        startSeqPlayback();
+      }
+    }
+
+    function stopSeqPlayback() {
+      seqPlayer.isPlaying = false;
+      seqPlayer.elapsedMs = 0;
+      seqPlayer.hasCompletedFirstPass = false;
+      updateSeqPlayButtonUI();
+
+      if (motionSequence.keyframes && motionSequence.keyframes.length > 0) {
+        const firstKf = motionSequence.keyframes[0];
+        const degToRad = (d) => (d * Math.PI) / 180;
+        activeKeyframeIndex = 0;
+        highlightActiveKeyframeCard();
+        const { totalMs } = buildSeqTimelineLayout();
+        updateTimelineScrubberCursor(0, totalMs);
+        const timeLabel = document.getElementById('hud-seq-time-label');
+        if (timeLabel) {
+          timeLabel.textContent = `0.00s / ${(totalMs / 1000).toFixed(2)}s`;
+        }
+        animateArmsTo(firstKf.left_deg.map(degToRad), firstKf.right_deg.map(degToRad), 450, true);
+      }
+
+      const phaseBadge = document.getElementById('hud-seq-phase-badge');
+      if (phaseBadge) {
+        phaseBadge.className = 'text-[11px] font-mono px-2.5 py-0.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700';
+        phaseBadge.textContent = '已停止 · 回到第 1 影格起點';
+      }
+    }
+
+    function stepKeyframeBy(delta) {
+      const kfs = motionSequence.keyframes || [];
+      if (kfs.length === 0) return;
+      const nextIdx = (activeKeyframeIndex + delta + kfs.length) % kfs.length;
+      previewKeyframe(nextIdx);
+    }
+
+    function updateSeqPlayButtonUI() {
+      const btn = document.getElementById('hud-btn-play');
+      const icon = document.getElementById('hud-play-icon');
+      const text = document.getElementById('hud-play-text');
+      if (!btn || !icon || !text) return;
+
+      if (seqPlayer.isPlaying) {
+        btn.className = 'px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-bold text-white transition flex items-center gap-1.5 min-w-[74px] justify-center shadow-sm';
+        icon.textContent = '❚❚';
+        text.textContent = '暫停';
+      } else {
+        btn.className = 'px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition flex items-center gap-1.5 min-w-[74px] justify-center shadow-sm';
+        icon.textContent = '▶';
+        text.textContent = '播放';
+      }
+    }
+
+    function onSeqLoopToggle() {
+      motionSequence.loop = document.getElementById('chk-seq-loop').checked;
+    }
+
+    function renderKeyframeCards() {
+      const container = document.getElementById('keyframe-list-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const kfs = motionSequence.keyframes || [];
+      if (kfs.length === 0) {
+        container.innerHTML = `
+          <div class="border border-dashed border-slate-700 rounded-xl p-4 text-center text-xs text-slate-400">
+            目前無關鍵影格，請調整雙臂關節角度後點擊「＋ 擷取姿態」
+          </div>
+        `;
+        renderTimelineSegmentsBar();
+        return;
+      }
+
+      if (activeKeyframeIndex >= kfs.length) {
+        activeKeyframeIndex = kfs.length - 1;
+      }
+
+      kfs.forEach((kf, idx) => {
+        const isActive = idx === activeKeyframeIndex;
+        const card = document.createElement('div');
+        card.dataset.kfIdx = String(idx);
+        card.className =
+          'seq-kf-card rounded-xl p-2.5 border transition ' +
+          (isActive
+            ? 'bg-slate-800/95 border-sky-400/80 shadow-md shadow-sky-500/10'
+            : 'bg-slate-950/90 border-slate-800 hover:border-slate-700');
+
+        const lStr = kf.left_deg.map((v) => `${v}°`).join(', ');
+        const rStr = kf.right_deg.map((v) => `${v}°`).join(', ');
+
+        card.innerHTML = `
+          <!-- 第 1 列：編號、完整寬度名稱輸入框與排序/刪除按鈕 -->
+          <div class="flex items-center justify-between gap-1.5 mb-2">
+            <div class="flex items-center gap-1.5 flex-1 min-w-0">
+              <span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-mono text-[10px] font-bold shrink-0">#${idx + 1}</span>
+              <input type="text" value="${escapeHtml(kf.name)}"
+                onchange="updateKeyframeField(${idx}, 'name', this.value)"
+                class="w-full min-w-0 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-semibold text-slate-100 focus:outline-none focus:border-sky-400" />
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="moveKeyframeOrder(${idx}, -1)" title="上移"
+                class="px-1.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 transition">
+                ▲
+              </button>
+              <button onclick="moveKeyframeOrder(${idx}, 1)" title="下移"
+                class="px-1.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 transition">
+                ▼
+              </button>
+              <button onclick="deleteKeyframe(${idx})" title="刪除此影格"
+                class="px-1.5 py-1 rounded bg-rose-500/15 hover:bg-rose-500/30 text-[10px] text-rose-300 transition">
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <!-- 第 2 列：預覽、覆寫姿態與複製快捷操作列 -->
+          <div class="grid grid-cols-3 gap-1.5 mb-2">
+            <button onclick="previewKeyframe(${idx})" title="平滑過渡預覽此影格姿態"
+              class="py-1 px-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-[11px] font-semibold text-sky-200 transition">
+              ▶ 預覽姿態
+            </button>
+            <button onclick="overwriteKeyframePose(${idx})" title="用目前機器人雙臂姿態覆寫此影格"
+              class="py-1 px-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-[11px] font-semibold text-amber-200 transition">
+              ✎ 覆寫姿態
+            </button>
+            <button onclick="duplicateKeyframe(${idx})" title="複製此影格"
+              class="py-1 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-slate-200 transition">
+              ⧉ 複製影格
+            </button>
+          </div>
+
+          <!-- 第 3 列：過渡時間 transition_ms、停留時間 hold_ms、接合插值曲線 easing -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 mb-1.5 text-[11px]">
+            <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-2 py-1 flex items-center justify-between gap-1">
+              <span class="text-[10px] text-sky-300 shrink-0">過渡(ms)</span>
+              <input type="number" step="50" min="50" max="30000" value="${kf.transition_ms}"
+                onchange="updateKeyframeField(${idx}, 'transition_ms', this.value)"
+                class="w-16 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-right font-mono text-xs text-sky-200 focus:outline-none focus:border-sky-400" />
+            </div>
+            <div class="bg-slate-900/90 border border-amber-400/25 rounded-lg px-2 py-1 flex items-center justify-between gap-1">
+              <span class="text-[10px] text-amber-300 shrink-0">停留(ms)</span>
+              <input type="number" step="50" min="0" max="30000" value="${kf.hold_ms}"
+                onchange="updateKeyframeField(${idx}, 'hold_ms', this.value)"
+                class="w-16 bg-slate-950 border border-amber-400/40 rounded px-1.5 py-0.5 text-right font-mono text-xs text-amber-200 focus:outline-none focus:border-amber-400" />
+            </div>
+            <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-1.5 py-1 flex items-center justify-between gap-1">
+              <select onchange="updateKeyframeField(${idx}, 'easing', this.value)" title="選擇接合插值曲線"
+                class="w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 font-mono text-[10px] text-purple-300 focus:outline-none focus:border-purple-400">
+                <option value="minimumJerk" ${kf.easing === 'minimumJerk' ? 'selected' : ''}>minimumJerk (C²)</option>
+                <option value="easeInOutCubic" ${kf.easing === 'easeInOutCubic' ? 'selected' : ''}>easeInOutCubic</option>
+                <option value="easeInOutSine" ${kf.easing === 'easeInOutSine' ? 'selected' : ''}>easeInOutSine</option>
+                <option value="linear" ${kf.easing === 'linear' ? 'selected' : ''}>linear</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 第 4 列：左右臂 7 軸角度摘要 -->
+          <div class="font-mono text-[10px] leading-relaxed bg-slate-900/70 rounded-lg px-2 py-1 border border-slate-800/80">
+            <div class="text-amber-200/90 truncate"><span class="text-amber-400 font-bold">L:</span> [${lStr}]</div>
+            <div class="text-sky-200/90 truncate"><span class="text-sky-400 font-bold">R:</span> [${rStr}]</div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      renderTimelineSegmentsBar();
+    }
+
+    function highlightActiveKeyframeCard() {
+      document.querySelectorAll('.seq-kf-card').forEach((card) => {
+        const idx = Number(card.dataset.kfIdx);
+        if (idx === activeKeyframeIndex) {
+          card.className = 'seq-kf-card rounded-xl p-2.5 border transition bg-slate-800/95 border-sky-400/80 shadow-md shadow-sky-500/10';
+        } else {
+          card.className = 'seq-kf-card rounded-xl p-2.5 border transition bg-slate-950/90 border-slate-800 hover:border-slate-700';
+        }
+      });
+    }
+
+    function updateKeyframeField(idx, field, rawVal) {
+      const kf = motionSequence.keyframes[idx];
+      if (!kf) return;
+      if (field === 'name') {
+        kf.name = String(rawVal).trim() || `影格 #${idx + 1}`;
+      } else if (field === 'transition_ms') {
+        kf.transition_ms = Math.max(50, Math.round(Number(rawVal)) || 800);
+      } else if (field === 'hold_ms') {
+        kf.hold_ms = Math.max(0, Math.round(Number(rawVal)) || 0);
+      } else if (field === 'easing') {
+        kf.easing = rawVal;
+      }
+      renderTimelineSegmentsBar();
+    }
+
+    function getCurrentDegPair() {
+      const radToDeg = (r) => Math.round(((r * 180) / Math.PI) * 10) / 10;
       return {
-        left: [...qLeft],
-        right: [...qRight],
-        stepLabel: '',
-        finished: false,
+        left_deg: clampDegArray('left', qLeft.map(radToDeg)),
+        right_deg: clampDegArray('right', qRight.map(radToDeg)),
       };
+    }
+
+    function captureCurrentPoseToKeyframe() {
+      pauseSeqPlayback();
+      const { left_deg, right_deg } = getCurrentDegPair();
+      const nextNum = motionSequence.keyframes.length + 1;
+      motionSequence.keyframes.push({
+        name: `關鍵影格 #${nextNum}`,
+        transition_ms: 850,
+        hold_ms: 450,
+        easing: 'minimumJerk',
+        left_deg,
+        right_deg,
+      });
+      activeKeyframeIndex = motionSequence.keyframes.length - 1;
+      renderKeyframeCards();
+      showToast(`已擷取目前雙臂姿態並新增「關鍵影格 #${nextNum}」（預設停留 450ms）`);
+    }
+
+    function previewKeyframe(idx) {
+      pauseSeqPlayback();
+      const kf = motionSequence.keyframes[idx];
+      if (!kf) return;
+      activeKeyframeIndex = idx;
+      highlightActiveKeyframeCard();
+
+      const { totalMs, segments } = buildSeqTimelineLayout();
+      if (segments[idx]) {
+        seqPlayer.elapsedMs = segments[idx].transEndMs;
+        updateTimelineScrubberCursor(seqPlayer.elapsedMs, totalMs);
+        const timeLabel = document.getElementById('hud-seq-time-label');
+        if (timeLabel) {
+          timeLabel.textContent = `${(seqPlayer.elapsedMs / 1000).toFixed(2)}s / ${(totalMs / 1000).toFixed(2)}s`;
+        }
+      }
+
+      const degToRad = (d) => (d * Math.PI) / 180;
+      animateArmsTo(kf.left_deg.map(degToRad), kf.right_deg.map(degToRad), Math.min(800, kf.transition_ms), true);
+      showToast(`預覽影格 #${idx + 1}「${kf.name}」（停留 ${kf.hold_ms}ms）`);
+    }
+
+    function overwriteKeyframePose(idx) {
+      pauseSeqPlayback();
+      const kf = motionSequence.keyframes[idx];
+      if (!kf) return;
+      const { left_deg, right_deg } = getCurrentDegPair();
+      kf.left_deg = left_deg;
+      kf.right_deg = right_deg;
+      activeKeyframeIndex = idx;
+      renderKeyframeCards();
+      showToast(`已使用目前雙臂姿態覆寫影格 #${idx + 1}「${kf.name}」`);
+    }
+
+    function duplicateKeyframe(idx) {
+      pauseSeqPlayback();
+      const kf = motionSequence.keyframes[idx];
+      if (!kf) return;
+      const copy = JSON.parse(JSON.stringify(kf));
+      copy.name = `${copy.name} (複製)`;
+      motionSequence.keyframes.splice(idx + 1, 0, copy);
+      activeKeyframeIndex = idx + 1;
+      renderKeyframeCards();
+      showToast(`已複製影格 #${idx + 1}`);
+    }
+
+    function moveKeyframeOrder(idx, dir) {
+      pauseSeqPlayback();
+      const kfs = motionSequence.keyframes;
+      const targetIdx = idx + dir;
+      if (targetIdx < 0 || targetIdx >= kfs.length) return;
+      [kfs[idx], kfs[targetIdx]] = [kfs[targetIdx], kfs[idx]];
+      activeKeyframeIndex = targetIdx;
+      renderKeyframeCards();
+    }
+
+    function deleteKeyframe(idx) {
+      pauseSeqPlayback();
+      if (motionSequence.keyframes.length <= 1) {
+        showToast('動作序列至少需保留 1 個關鍵影格');
+        return;
+      }
+      motionSequence.keyframes.splice(idx, 1);
+      activeKeyframeIndex = Math.max(0, Math.min(motionSequence.keyframes.length - 1, activeKeyframeIndex));
+      renderKeyframeCards();
+      showToast('已刪除該關鍵影格');
+    }
+
+    /**
+     * ============================================================================
+     * 1.3 JSON 動作檔案匯入 / 匯出 / 相容解析與線上編輯器 Modal
+     * ============================================================================
+     */
+    function buildExportJsonObject() {
+      const degToRad6 = (d) => Math.round(((d * Math.PI) / 180) * 1e6) / 1e6;
+      return {
+        name: motionSequence.name || 'dual_arm_motion',
+        description: motionSequence.description || '雙臂 7-DoF 人形機器人動作序列（含停留時間與五次多項式零頓挫接合）',
+        angle_unit: 'deg',
+        loop: document.getElementById('chk-seq-loop').checked,
+        link_lengths: {
+          W: Number(linkLengths.W),
+          L1: Number(linkLengths.L1),
+          L2: Number(linkLengths.L2),
+          L3: Number(linkLengths.L3),
+          J1_cant_deg: Number(linkLengths.J1_cant_deg),
+        },
+        keyframes: motionSequence.keyframes.map((kf) => {
+          const leftDeg = clampDegArray('left', kf.left_deg);
+          const rightDeg = clampDegArray('right', kf.right_deg);
+          return {
+            name: kf.name,
+            transition_ms: Math.max(50, Math.round(Number(kf.transition_ms) || 800)),
+            hold_ms: Math.max(0, Math.round(Number(kf.hold_ms) || 0)),
+            easing: kf.easing || 'minimumJerk',
+            left_deg: leftDeg,
+            right_deg: rightDeg,
+            left_rad: leftDeg.map(degToRad6),
+            right_rad: rightDeg.map(degToRad6),
+          };
+        }),
+      };
+    }
+
+    function parseAndApplyMotionJson(rawText) {
+      let parsed;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch (err) {
+        throw new Error(`JSON 語法解析失敗：${err.message}`);
+      }
+
+      const rawList = Array.isArray(parsed)
+        ? parsed
+        : parsed && Array.isArray(parsed.keyframes)
+          ? parsed.keyframes
+          : parsed && Array.isArray(parsed.frames)
+            ? parsed.frames
+            : parsed && Array.isArray(parsed.sequence)
+              ? parsed.sequence
+              : null;
+
+      if (!rawList || rawList.length === 0) {
+        throw new Error('JSON 必須包含非空的 "keyframes"（或 frames / sequence）陣列');
+      }
+
+      const rootUnit = parsed && typeof parsed.angle_unit === 'string'
+        ? parsed.angle_unit.toLowerCase()
+        : 'deg';
+      const radToDeg = (r) => (r * 180) / Math.PI;
+      const allowedEasings = ['minimumJerk', 'easeInOutCubic', 'easeInOutSine', 'linear'];
+
+      const normalizedKeyframes = rawList.map((item, idx) => {
+        if (!item || typeof item !== 'object') {
+          throw new Error(`第 ${idx + 1} 個影格格式無效`);
+        }
+
+        const hasRadField = Array.isArray(item.left_rad) && Array.isArray(item.right_rad);
+        const hasDegField = Array.isArray(item.left_deg) && Array.isArray(item.right_deg);
+        const rawLeft = hasDegField
+          ? item.left_deg
+          : hasRadField
+            ? item.left_rad
+            : item.left || item.q_left;
+        const rawRight = hasDegField
+          ? item.right_deg
+          : hasRadField
+            ? item.right_rad
+            : item.right || item.q_right;
+
+        if (!Array.isArray(rawLeft) || rawLeft.length !== 7) {
+          throw new Error(`第 ${idx + 1} 個影格缺少有效的 7 軸左臂角度陣列`);
+        }
+        if (!Array.isArray(rawRight) || rawRight.length !== 7) {
+          throw new Error(`第 ${idx + 1} 個影格缺少有效的 7 軸右臂角度陣列`);
+        }
+
+        const useRad = !hasDegField && (hasRadField || rootUnit === 'rad');
+        const leftDegRaw = useRad ? rawLeft.map(radToDeg) : rawLeft;
+        const rightDegRaw = useRad ? rawRight.map(radToDeg) : rawRight;
+
+        let transMs = 800;
+        if (item.transition_ms !== undefined) transMs = Number(item.transition_ms);
+        else if (item.duration_ms !== undefined) transMs = Number(item.duration_ms);
+        else if (item.transition_s !== undefined) transMs = Number(item.transition_s) * 1000;
+        else if (item.duration !== undefined) transMs = Number(item.duration) * 1000;
+
+        let holdMs = 0;
+        if (item.hold_ms !== undefined) holdMs = Number(item.hold_ms);
+        else if (item.dwell_ms !== undefined) holdMs = Number(item.dwell_ms);
+        else if (item.stay_ms !== undefined) holdMs = Number(item.stay_ms);
+        else if (item.hold_s !== undefined) holdMs = Number(item.hold_s) * 1000;
+        else if (item.hold !== undefined) holdMs = Number(item.hold) * 1000;
+
+        return {
+          name: String(item.name || item.label || `影格 #${idx + 1}`),
+          transition_ms: Math.max(50, Math.round(transMs) || 800),
+          hold_ms: Math.max(0, Math.round(holdMs) || 0),
+          easing: allowedEasings.includes(item.easing) ? item.easing : 'minimumJerk',
+          left_deg: clampDegArray('left', leftDegRaw),
+          right_deg: clampDegArray('right', rightDegRaw),
+        };
+      });
+
+      pauseSeqPlayback();
+      stopAsyncDemo();
+
+      if (parsed && parsed.link_lengths && typeof parsed.link_lengths === 'object') {
+        ['W', 'L1', 'L2', 'L3'].forEach((k) => {
+          const val = Number(parsed.link_lengths[k]);
+          if (Number.isFinite(val) && val >= 0.04) {
+            linkLengths[k] = val;
+            const inp = document.getElementById(`input-${k}`);
+            if (inp) inp.value = val.toFixed(2);
+          }
+        });
+        const cant = Number(parsed.link_lengths.J1_cant_deg);
+        if (Number.isFinite(cant) && cant >= -45 && cant <= 45) {
+          linkLengths.J1_cant_deg = cant;
+          const inpCant = document.getElementById('input-J1-cant');
+          if (inpCant) inpCant.value = cant.toFixed(0);
+        }
+        if (updateTorsoWidthCallback) updateTorsoWidthCallback();
+        rebuildGeometryCallbacks.forEach((fn) => fn());
+      }
+
+      const seqName = parsed && parsed.name ? String(parsed.name) : 'imported_dual_arm_motion';
+      const loopFlag = parsed && parsed.loop !== undefined ? Boolean(parsed.loop) : true;
+
+      motionSequence = {
+        name: seqName,
+        description: parsed && parsed.description ? String(parsed.description) : '已匯入的雙臂 7-DoF 動作序列',
+        angle_unit: 'deg',
+        loop: loopFlag,
+        link_lengths: { ...linkLengths },
+        keyframes: normalizedKeyframes,
+      };
+
+      const nameInput = document.getElementById('seq-name-input');
+      if (nameInput) nameInput.value = seqName;
+      const loopChk = document.getElementById('chk-seq-loop');
+      if (loopChk) loopChk.checked = loopFlag;
+
+      activeKeyframeIndex = 0;
+      seqPlayer.elapsedMs = 0;
+      seqPlayer.hasCompletedFirstPass = false;
+
+      const geomBadge = document.getElementById('geom-summary-badge');
+      if (geomBadge) {
+        geomBadge.textContent = `W:${linkLengths.W.toFixed(2)} · ±${linkLengths.J1_cant_deg}°`;
+      }
+
+      const phaseBadge = document.getElementById('hud-seq-phase-badge');
+      if (phaseBadge) {
+        phaseBadge.className = 'text-[11px] font-mono px-2.5 py-0.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700';
+        phaseBadge.textContent = '已載入序列 · 點擊播放啟動';
+      }
+
+      clearTrail();
+      renderKeyframeCards();
+
+      const firstKf = normalizedKeyframes[0];
+      const degToRad = (d) => (d * Math.PI) / 180;
+      animateArmsTo(firstKf.left_deg.map(degToRad), firstKf.right_deg.map(degToRad), 450, true);
+    }
+
+    function loadBuiltInSequencePreset(presetKey) {
+      const preset = BUILT_IN_SEQ_PRESETS[presetKey];
+      if (!preset) return;
+      parseAndApplyMotionJson(JSON.stringify(preset));
+      showToast(`已載入動作序列：${preset.description.split('（')[0]}`);
+    }
+
+    function triggerJsonFileImport() {
+      document.getElementById('json-file-input').click();
+    }
+
+    function exportJsonFile() {
+      const exportObj = buildExportJsonObject();
+      const jsonStr = JSON.stringify(exportObj, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${exportObj.name}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`已匯出 JSON 動作檔案：${exportObj.name}.json`);
+    }
+
+    function openJsonModal() {
+      const modal = document.getElementById('json-editor-modal');
+      const textarea = document.getElementById('json-editor-textarea');
+      const statusBox = document.getElementById('json-modal-status');
+      statusBox.classList.add('hidden');
+      textarea.value = JSON.stringify(buildExportJsonObject(), null, 2);
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeJsonModal() {
+      const modal = document.getElementById('json-editor-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      if (menuAutoHideEnabled && !isPointerInDrawer) {
+        scheduleMenuAutoHide(1400);
+      }
+    }
+
+    function formatJsonInModal() {
+      const textarea = document.getElementById('json-editor-textarea');
+      const statusBox = document.getElementById('json-modal-status');
+      try {
+        const obj = JSON.parse(textarea.value);
+        textarea.value = JSON.stringify(obj, null, 2);
+        statusBox.classList.add('hidden');
+      } catch (err) {
+        statusBox.className = 'rounded-xl px-3.5 py-2 text-xs font-medium bg-rose-950/90 border border-rose-500/60 text-rose-200';
+        statusBox.textContent = `JSON 格式錯誤：${err.message}`;
+        statusBox.classList.remove('hidden');
+      }
+    }
+
+    function copyJsonFromModal() {
+      const textarea = document.getElementById('json-editor-textarea');
+      textarea.select();
+      document.execCommand('copy');
+      showToast('已複製完整 JSON 動作序列程式碼至剪貼簿');
+    }
+
+    function applyJsonFromModal() {
+      const textarea = document.getElementById('json-editor-textarea');
+      const statusBox = document.getElementById('json-modal-status');
+      try {
+        parseAndApplyMotionJson(textarea.value);
+        closeJsonModal();
+        showToast('已成功驗證並套用 JSON 動作序列至時間軸');
+      } catch (err) {
+        statusBox.className = 'rounded-xl px-3.5 py-2 text-xs font-medium bg-rose-950/90 border border-rose-500/60 text-rose-200';
+        statusBox.textContent = `套用失敗：${err.message}`;
+        statusBox.classList.remove('hidden');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
     /**
@@ -1198,7 +1900,7 @@
         updateFlaskBadge(false, 0);
         return;
       }
-      if (!initialLoad && (animLeft.active || animRight.active || asyncDemoActive)) {
+      if (!initialLoad && (animLeft.active || animRight.active || asyncDemoActive || seqPlayer.isPlaying)) {
         return;
       }
       try {
@@ -1297,16 +1999,12 @@
     let forearmTranslucentMaterials = [];
     let gizmoGroups = [];
 
-    // 雙臂獨立 TCP 運動軌跡
     const MAX_TRAIL_POINTS = 400;
     const trails = {
       left:  { positions: [], geometry: null, line: null, color: 0xfacc15 },
       right: { positions: [], geometry: null, line: null, color: 0x38bdf8 },
     };
 
-    /**
-     * 建立自訂 RGB 三軸坐標指示器 (紅=X, 綠=Y, 藍=Z)
-     */
     function createRGBGizmo(length = 0.085, radius = 0.0028) {
       const group = new THREE.Group();
       const headLen = length * 0.25;
@@ -1335,9 +2033,9 @@
         return axisObj;
       };
 
-      group.add(buildAxis(0xf43f5e, 'X')); // 紅 +X
-      group.add(buildAxis(0x10b981, 'Y')); // 綠 +Y
-      group.add(buildAxis(0x38bdf8, 'Z')); // 藍 +Z
+      group.add(buildAxis(0xf43f5e, 'X'));
+      group.add(buildAxis(0x10b981, 'Y'));
+      group.add(buildAxis(0x38bdf8, 'Z'));
 
       const dot = new THREE.Mesh(
         new THREE.SphereGeometry(radius * 1.8, 12, 12),
@@ -1347,13 +2045,10 @@
       return group;
     }
 
-    /**
-     * 初始化 Three.js 場景、三點式照明與地面網格
-     */
     function initThreeScene() {
       const container = document.getElementById('canvas-container');
-      const width = container.clientWidth;
-      const height = container.clientHeight;
+      const width = container.clientWidth || 800;
+      const height = container.clientHeight || 600;
 
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x0b1120);
@@ -1378,7 +2073,6 @@
       controls.maxDistance = 4.2;
       controls.update();
 
-      // 三點式照明 + 半球環境光
       const ambientLight = new THREE.AmbientLight(0xe2e8f0, 0.58);
       scene.add(ambientLight);
 
@@ -1399,7 +2093,6 @@
       fillBackLight.position.set(-1.5, 0.8, -1.6);
       scene.add(fillBackLight);
 
-      // 地面網格與平面
       const floorY = -0.82;
       const gridHelper = new THREE.GridHelper(3.4, 34, 0x334155, 0x1e293b);
       gridHelper.position.y = floorY;
@@ -1414,7 +2107,6 @@
       floorMesh.receiveShadow = true;
       scene.add(floorMesh);
 
-      // 建立機器人學 Z-Up 根節點 (原點位於雙肩中心 {Torso})
       robotRoot = new THREE.Group();
       robotRoot.rotation.x = -Math.PI / 2;
       scene.add(robotRoot);
@@ -1427,9 +2119,6 @@
       window.addEventListener('resize', onWindowResize);
     }
 
-    /**
-     * 建構中央軀幹參考與方形黑色頭部螢幕（置中於 Y = 0，連接左右兩肩 Y = ±W/2）
-     */
     function buildTorsoReference() {
       const torsoGroup = new THREE.Group();
 
@@ -1448,7 +2137,6 @@
         opacity: 0.42,
       });
 
-      // 左右肩基座連接法蘭 (隨肩寬 W 動態調整)
       const leftFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.030, 1, 24), torsoMat);
       const rightFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.030, 1, 24), torsoMat);
       torsoGroup.add(leftFlange, rightFlange);
@@ -1464,7 +2152,6 @@
         rightFlange.position.set(0, -(chestHalfY + flangeLen / 2), 0);
       };
 
-      // 梯形胸廓外殼 (中心位於 Y = 0, Z = -0.14)
       const chestGeo = new THREE.CylinderGeometry(0.088, 0.142, 0.34, 4);
       chestGeo.rotateX(Math.PI / 2);
       chestGeo.rotateZ(Math.PI / 4);
@@ -1476,24 +2163,20 @@
       chestEdges.position.copy(chestMesh.position);
       torsoGroup.add(chestEdges);
 
-      // 中央立柱支架
       const pillarMesh = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.048, 0.85), torsoMat);
       pillarMesh.position.set(0, 0, -0.39);
       torsoGroup.add(pillarMesh);
 
-      // 頸部連接座
       const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.042, 0.07, 20), torsoMat);
       neckMesh.rotation.x = Math.PI / 2;
       neckMesh.position.set(0, 0, 0.055);
       torsoGroup.add(neckMesh);
 
-      // 方形頭部外框 (置中於 Y = 0, Z = +0.19)
       const headBoxGeo = new THREE.BoxGeometry(0.14, 0.21, 0.21);
       const headBoxMesh = new THREE.Mesh(headBoxGeo, torsoMat);
       headBoxMesh.position.set(0, 0, 0.19);
       torsoGroup.add(headBoxMesh);
 
-      // 黑色螢幕面板 (朝向 +X 正前方)
       const screenPanel = new THREE.Mesh(
         new THREE.PlaneGeometry(0.165, 0.165),
         new THREE.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.80 })
@@ -1503,10 +2186,8 @@
       screenPanel.position.set(0.071, 0, 0.19);
       torsoGroup.add(screenPanel);
 
-      // 螢幕上的白色「PC」標誌
       const logoMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.92 });
 
-      // 字母「P」(-Y 左側)
       const pStem = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.013, 0.078), logoMat);
       pStem.position.set(0.073, -0.0435, 0.190);
 
@@ -1519,7 +2200,6 @@
       const pRightLoop = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.013, 0.0195), logoMat);
       pRightLoop.position.set(0.073, -0.0125, 0.20625);
 
-      // 字母「C」(+Y 右側)
       const cStem = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.013, 0.078), logoMat);
       cStem.position.set(0.073, 0.0145, 0.190);
 
@@ -1538,10 +2218,6 @@
       robotRoot.add(torsoGroup);
     }
 
-    /**
-     * 建構單側 7-DoF 機械臂運動學鏈群組與 CAD 雙平行推拉四連桿結構
-     * @param {'left'|'right'} side - 'left' (+Y 側) 或 'right' (-Y 側)
-     */
     function buildArmHierarchy(side) {
       const sideSign = side === 'left' ? 1 : -1;
 
@@ -1607,7 +2283,6 @@
       });
       forearmTranslucentMaterials.push(forearmUpperWhiteMat, forearmMainWhiteMat);
 
-      // 肩部基座群組 {L0} / {R0}，位於 [0, sideSign * W/2, 0]，具 J1 軸線安裝偏角
       const shoulderBaseGroup = new THREE.Group();
       robotRoot.add(shoulderBaseGroup);
 
@@ -1615,7 +2290,6 @@
       shoulderBaseGroup.add(baseGizmo);
       gizmoGroups.push(baseGizmo);
 
-      // 1. 肩部 3-DoF：J1 (Y, 帶安裝偏角) -> J2 零位補償 -> J2 (X, 垂直為零點) -> J3 (Z)
       const j1Group = new THREE.Group();
       shoulderBaseGroup.add(j1Group);
 
@@ -1632,7 +2306,6 @@
       j1AxisRing.position.y = -sideSign * 0.018;
       j1Group.add(j1AxisRing);
 
-      // J2 零位補償群組：抵消 J1 安裝偏角，使 q1=0, q2=0 時雙臂 J2 垂直向下為零點
       const j2OffsetGroup = new THREE.Group();
       j1Group.add(j2OffsetGroup);
 
@@ -1646,7 +2319,6 @@
       shoulderBall.castShadow = true;
       j2Group.add(shoulderBall);
 
-      // J2 正面銀色 6 孔圓盤法蘭 (位於 +X 前側)
       const j2FlangeDisc = new THREE.Mesh(
         new THREE.CylinderGeometry(0.022, 0.022, 0.009, 24),
         silverMetalMat
@@ -1669,7 +2341,6 @@
       const j3Group = new THREE.Group();
       j2Group.add(j3Group);
 
-      // 大臂分段結構 (隨 L1 動態更新)
       const upperArmTopMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.029, 0.0285, 1, 24), whiteShellMat);
       upperArmTopMesh.rotation.x = Math.PI / 2;
       upperArmTopMesh.castShadow = true;
@@ -1684,7 +2355,6 @@
 
       j3Group.add(upperArmTopMesh, j3BlackRingMesh, upperArmBottomMesh);
 
-      // 2. 肘部 1-DoF：J4 (位於 [0, 0, -L1]，繞 Y 軸)
       const j4Group = new THREE.Group();
       j3Group.add(j4Group);
 
@@ -1721,7 +2391,6 @@
       j5BlackActuator.castShadow = true;
       j4Group.add(j5BlackActuator);
 
-      // 3. 前臂自轉：J5 (位於 [0, 0, -0.40*L2]，繞 Z 軸)
       const j5Group = new THREE.Group();
       j4Group.add(j5Group);
 
@@ -1740,7 +2409,6 @@
       innerCoreShaft.rotation.x = Math.PI / 2;
       j5Group.add(innerCoreShaft);
 
-      // 前臂背面 (-X) 綠色 2x6 排針 PCB 模組與白色連接排線
       const pcbGroup = new THREE.Group();
       const pcbBoard = new THREE.Mesh(
         new THREE.BoxGeometry(0.006, 0.017, 0.030),
@@ -1773,14 +2441,12 @@
       pcbGroup.add(whiteWireMesh);
       j5Group.add(pcbGroup);
 
-      // 外側 (sideSign * Y 面) 連桿護槽背板
       const sideMountPlate = new THREE.Mesh(
         new THREE.BoxGeometry(0.028, 0.0055, 1),
         whiteShellMat
       );
       j5Group.add(sideMountPlate);
 
-      // 4. 腕部 2-DoF：J6 (位於 [0, 0, -0.60*L2]，繞 Y 軸) -> J7 (繞 X 軸)
       const j6Group = new THREE.Group();
       j5Group.add(j6Group);
 
@@ -1826,7 +2492,6 @@
       j7SilverPin.rotation.z = Math.PI / 2;
       j7Group.add(j7SilverPin);
 
-      // 夾爪組件
       const gripperAssembly = new THREE.Group();
 
       const blackCollar = new THREE.Mesh(
@@ -1868,7 +2533,6 @@
       gripperAssembly.add(leftFinger, rightFinger);
       j7Group.add(gripperAssembly);
 
-      // 末端 TCP 節點
       const tcpGroup = new THREE.Group();
       j7Group.add(tcpGroup);
 
@@ -1876,9 +2540,7 @@
       tcpGroup.add(tcpGizmo);
       gizmoGroups.push(tcpGizmo);
 
-      // ========================================================================
-      // 5. CAD 雙平行推拉四連桿結構 (Twin-Rod Push-Pull Parallelogram Linkage)
-      // ========================================================================
+      // CAD 雙平行推拉四連桿結構 (Twin-Rod Push-Pull Parallelogram Linkage)
       const fourBarGroup = new THREE.Group();
       j5Group.add(fourBarGroup);
 
@@ -1888,7 +2550,6 @@
       const yRod = yBase + sideSign * 0.0068;
       const dualRodHalfSpacing = 0.0068;
 
-      // (a) 外圍黃色 U 型雙軌護框
       const uBezelTop = new THREE.Mesh(
         new THREE.BoxGeometry(0.033, 0.0048, 0.011),
         amberHousingMat
@@ -1909,7 +2570,6 @@
       uBezelBottomArc.rotation.z = Math.PI;
       fourBarGroup.add(uBezelTop, uBezelFront, uBezelRear, uBezelBottomArc);
 
-      // (b) 上端凹槽圓環座與周圍 6 顆安裝螺釘
       const upperSocketRim = new THREE.Mesh(
         new THREE.CylinderGeometry(0.0165, 0.0165, 0.004, 24),
         blackActuatorMat
@@ -1927,7 +2587,6 @@
         perimeterBolts.push({ mesh: bolt, ang });
       }
 
-      // (c) 上端藍灰色圓形金屬舵盤 (隨 q6 繞 Y 軸旋轉) + 4 顆螺釘
       const servoHorn = new THREE.Group();
       const hornDisc = new THREE.Mesh(
         new THREE.CylinderGeometry(0.013, 0.013, 0.0045, 24),
@@ -1945,7 +2604,6 @@
       }
       fourBarGroup.add(servoHorn);
 
-      // (d) 輔助函式：建立單根啞鈴形推拉連桿 (Dog-Bone Connecting Rod)
       function createDogBoneRod() {
         const rodRoot = new THREE.Group();
 
@@ -2043,21 +2701,20 @@
         alignDogBoneBetween(rearDogBone, pTopRear, pBotRear);
       };
 
-      // 註冊連桿幾何尺寸 (W, L1, L2, L3, J1_cant_deg) 動態更新回呼
       rebuildGeometryCallbacks.push(() => {
         const { W, L1, L2, L3, J1_cant_deg } = linkLengths;
 
-        // 肩基座位置與 J1 軸線安裝偏角 (左臂 +J1_cant_deg, 右臂 -J1_cant_deg)
         const cantRad = sideSign * ((J1_cant_deg * Math.PI) / 180);
         shoulderBaseGroup.position.set(0, sideSign * (W / 2), 0);
         shoulderBaseGroup.rotation.x = cantRad;
-        // J2 零位補償偏角 (-cantRad)，確保雙臂 J2 垂直向下時為零點
         j2OffsetGroup.rotation.x = -cantRad;
 
         const badge = document.getElementById('j1-cant-badge');
         if (badge) badge.textContent = `J1 偏角: ±${J1_cant_deg}° (J2 垂直歸零)`;
 
-        // 大臂分段
+        const geomBadge = document.getElementById('geom-summary-badge');
+        if (geomBadge) geomBadge.textContent = `W:${W.toFixed(2)} · ±${J1_cant_deg}°`;
+
         const h1 = 0.45 * L1;
         const h2 = 0.20 * L1;
         const h3 = 0.35 * L1;
@@ -2070,7 +2727,6 @@
         upperArmBottomMesh.scale.set(1, h3, 1);
         upperArmBottomMesh.position.z = -(h1 + h2 + 0.5 * h3);
 
-        // 肘關節 J4: [0, 0, -L1]
         j4Group.position.set(0, 0, -L1);
 
         const fUpperLen = 0.25 * L2;
@@ -2081,7 +2737,6 @@
         j5BlackActuator.scale.set(1, fActLen, 1);
         j5BlackActuator.position.z = -(fUpperLen + 0.5 * fActLen);
 
-        // J5: [0, 0, -0.40*L2]
         j5Group.position.set(0, 0, -0.40 * L2);
 
         const fMainLen = 0.60 * L2;
@@ -2096,10 +2751,8 @@
         sideMountPlate.scale.set(1, 1, 0.56 * L2);
         sideMountPlate.position.set(0, sideSign * 0.0245, -0.35 * L2);
 
-        // J6: [0, 0, -0.60*L2]
         j6Group.position.set(0, 0, -0.60 * L2);
 
-        // 夾爪與 TCP: [0, 0, -L3]
         gripperAssembly.scale.set(1, 1, L3 / 0.14);
         tcpGroup.position.set(0, 0, -L3);
       });
@@ -2121,9 +2774,6 @@
       };
     }
 
-    /**
-     * 建立雙臂 TCP 運動軌跡線 (左臂琥珀黃、右臂天青藍)
-     */
     function buildTrajectoryTrails() {
       ['left', 'right'].forEach((side) => {
         const t = trails[side];
@@ -2174,7 +2824,7 @@
 
     /**
      * ============================================================================
-     * 3. 雙臂正向運動學矩陣解算與 3D 場景同步更新
+     * 3. 雙臂正向運動學矩陣解算、純前端 DLS IK 求解器與 3D 場景同步更新
      * ============================================================================
      */
     function mat4Mul(A, B) {
@@ -2217,7 +2867,6 @@
         ? transY(sideSign * (W / 2))
         : [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
 
-      // J1 軸線帶安裝偏角 (±J1_cant_deg)，J2 具對稱零位補償偏角使 q1=0, q2=0 時雙臂垂直向下
       T = mat4Mul(T, rotX(sideSign * j1CantRad));
       T = mat4Mul(T, rotY(q1));
       T = mat4Mul(T, rotX(-sideSign * j1CantRad));
@@ -2253,9 +2902,6 @@
       return { roll: roll * deg, pitch: pitch * deg, yaw: yaw * deg };
     }
 
-    /**
-     * 純前端 JavaScript 7-DoF 幾何雅可比與阻尼最小二乘法 (DLS) 逆向運動學求解器
-     */
     function computeArmFKAndJacobianJS(qVec, lengths, side, frameMode) {
       const [q1, q2, q3, q4, q5, q6, q7] = qVec;
       const { W, L1, L2, L3, J1_cant_deg } = lengths;
@@ -2516,7 +3162,6 @@
     let latestMatrixPlainText = '';
 
     function updateArmAndTelemetry(pushToServer = true) {
-      // 1. 更新左臂與右臂的 3D 關節旋轉角與 CAD 雙平行四連桿
       const applyToRig = (rig, qVec) => {
         if (!rig) return;
         rig.j1Group.rotation.y = qVec[0];
@@ -2532,13 +3177,11 @@
       applyToRig(armRig.left, qLeft);
       applyToRig(armRig.right, qRight);
 
-      // 2. 計算全局 {Torso} 下的 3D 軌跡點
       const T_left_torso = computeExactArmFK(qLeft, linkLengths, 'left', 'torso');
       const T_right_torso = computeExactArmFK(qRight, linkLengths, 'right', 'torso');
       appendTrailPoint('left', T_left_torso[0][3], T_left_torso[1][3], T_left_torso[2][3]);
       appendTrailPoint('right', T_right_torso[0][3], T_right_torso[1][3], T_right_torso[2][3]);
 
-      // 3. 依所選遙測坐標系更新左右臂對比卡片
       const T_left = telemetryFrame === 'torso'
         ? T_left_torso
         : computeExactArmFK(qLeft, linkLengths, 'left', 'shoulder');
@@ -2562,7 +3205,6 @@
       document.getElementById('right-rpy-badge').textContent =
         `RPY: ${rpyR.roll.toFixed(0)}°, ${rpyR.pitch.toFixed(0)}°, ${rpyR.yaw.toFixed(0)}°`;
 
-      // 4. 更新 4x4 齊次變換矩陣表格
       const targetMatrix = matrixArm === 'left' ? T_left : T_right;
       const tbody = document.getElementById('matrix-table-body');
       tbody.innerHTML = '';
@@ -2618,6 +3260,7 @@
     }
 
     function stepSingleJoint(side, idx, direction, customStepDeg = null) {
+      pauseSeqPlayback();
       stopAsyncDemo();
       const stepDeg = customStepDeg !== null ? customStepDeg : getJointStepDeg();
       const deltaRad = (direction * stepDeg * Math.PI) / 180;
@@ -2686,7 +3329,6 @@
         const row = document.createElement('div');
         row.className = 'bg-slate-950/85 border border-slate-800/90 rounded-xl p-2.5 transition hover:border-slate-700';
         row.innerHTML = `
-          <!-- 關節標題與單軸雙側歸零 -->
           <div class="flex items-center justify-between text-xs mb-2">
             <span class="font-semibold text-slate-200 whitespace-nowrap">${joint.shortName}</span>
             <button onclick="resetJointPair(${idx})"
@@ -2695,7 +3337,6 @@
             </button>
           </div>
 
-          <!-- 左臂與右臂並排滑桿與上下增減鍵 -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <!-- 左臂控制欄 -->
             <div class="bg-slate-900/80 border border-amber-400/20 rounded-lg p-2 min-w-0">
@@ -2765,6 +3406,7 @@
         attachStepperRepeat(row.querySelector(`#right-dec-${idx}`), 'right', idx, -1);
 
         leftSlider.addEventListener('input', (e) => {
+          pauseSeqPlayback();
           stopAsyncDemo();
           animLeft.active = false;
           const deg = parseFloat(e.target.value);
@@ -2779,6 +3421,7 @@
         });
 
         rightSlider.addEventListener('input', (e) => {
+          pauseSeqPlayback();
           stopAsyncDemo();
           animRight.active = false;
           const deg = parseFloat(e.target.value);
@@ -2831,6 +3474,7 @@
     }
 
     function animateArmsTo(targetL, targetR, duration = 650, pushToServer = true) {
+      pauseSeqPlayback();
       stopAsyncDemo();
       if (targetL) {
         animLeft.startQ = [...qLeft];
@@ -2851,6 +3495,9 @@
     }
 
     function copyLeftToRight(type) {
+      if (type !== 'mirror' && controlMode === 'mirror') {
+        setControlMode('independent');
+      }
       const targetR = qLeft.map((val, idx) =>
         type === 'mirror' ? val * MIRROR_SIGNS[idx] : val
       );
@@ -2859,6 +3506,9 @@
     }
 
     function swapArmsPoses() {
+      if (controlMode === 'mirror') {
+        setControlMode('independent');
+      }
       const prevL = [...qLeft];
       const prevR = [...qRight];
       animateArmsTo(prevR, prevL, 550);
@@ -2874,6 +3524,10 @@
     }
 
     function resetSingleArm(side) {
+      if (controlMode === 'mirror') {
+        resetBothArms();
+        return;
+      }
       if (side === 'left') {
         animateArmsTo([0, 0, 0, 0, 0, 0, 0], null, 500);
       } else {
@@ -2916,14 +3570,12 @@
       if (asyncDemoActive) {
         stopAsyncDemo();
       } else {
+        pauseSeqPlayback();
         setControlMode('independent');
         animLeft.active = false;
         animRight.active = false;
         asyncDemoActive = true;
         asyncDemoStartTime = performance.now();
-        demoInitialLeftRad = [...qLeft];
-        demoInitialRightRad = [...qRight];
-        lastDemoStepLabel = '';
         document.getElementById('demo-status-badge').textContent = '運行中';
         document.getElementById('demo-dot').classList.add('animate-ping');
       }
@@ -2934,7 +3586,6 @@
       asyncDemoActive = false;
       document.getElementById('demo-status-badge').textContent = '啟動';
       document.getElementById('demo-dot').classList.remove('animate-ping');
-      syncSelectedMotionUI();
     }
 
     function setTelemetryFrame(frame) {
@@ -2999,7 +3650,7 @@
       toastTimer = setTimeout(() => {
         toast.classList.remove('opacity-100');
         toast.classList.add('opacity-0');
-      }, 2600);
+      }, 2700);
     }
 
     function copyMatrixToClipboard() {
@@ -3024,9 +3675,9 @@
         textarea.select();
         document.execCommand('copy');
         document.body.removeChild(textarea);
-        showToast(`已複製${armLabel}至剪貼簿`);
+        showToast(`已複製${armLabel} 4×4 齊次變換矩陣至剪貼簿`);
       } catch (err) {
-        showToast('複製失敗，請手動選取複製');
+        showToast('複製失敗，請手動選取表格數值');
       }
     }
 
@@ -3065,6 +3716,7 @@
       }
 
       if (flaskConnected) {
+        pauseSeqPlayback();
         stopAsyncDemo();
         animLeft.active = false;
         animRight.active = false;
@@ -3115,7 +3767,6 @@
         }
       }
 
-      // 離線本地模式：直接執行純前端 JS DLS IK 求解並平滑移動
       const degToRad = (d) => (d * Math.PI) / 180;
       const qInit = side === 'left' ? qLeft : qRight;
       const res = solveArmIKJS(
@@ -3185,6 +3836,98 @@
         trails.right.line.visible = visible;
         if (!visible) clearTrail();
       });
+
+      // 點擊或拖曳底部視覺化分段進度條進行任意時間點預覽（含過渡段與停留段）
+      const timelineBar = document.getElementById('hud-timeline-bar');
+      if (timelineBar) {
+        let scrubbingBar = false;
+        const scrubFromEvent = (clientX) => {
+          const rect = timelineBar.getBoundingClientRect();
+          if (rect.width <= 0) return;
+          const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+          const { totalMs } = buildSeqTimelineLayout();
+          if (totalMs <= 0) return;
+          pauseSeqPlayback();
+          stopAsyncDemo();
+          animLeft.active = false;
+          animRight.active = false;
+          seqPlayer.hasCompletedFirstPass = true;
+          evaluateSequenceAtTime(ratio * totalMs, true);
+        };
+
+        timelineBar.addEventListener('pointerdown', (e) => {
+          scrubbingBar = true;
+          scrubFromEvent(e.clientX);
+        });
+        window.addEventListener('pointermove', (e) => {
+          if (scrubbingBar) scrubFromEvent(e.clientX);
+        });
+        window.addEventListener('pointerup', () => {
+          scrubbingBar = false;
+        });
+      }
+
+      // 檔案選擇器匯入 JSON
+      const fileInput = document.getElementById('json-file-input');
+      if (fileInput) {
+        fileInput.addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            try {
+              parseAndApplyMotionJson(String(ev.target.result || ''));
+              showToast(`已成功匯入 JSON 動作檔案：${file.name}`);
+            } catch (err) {
+              showToast(`匯入失敗：${err.message}`);
+            } finally {
+              fileInput.value = '';
+            }
+          };
+          reader.readAsText(file, 'utf-8');
+        });
+      }
+
+      // 全視窗拖曳 .json 檔案直接匯入
+      let dragCounter = 0;
+      const dropOverlay = document.getElementById('drag-drop-overlay');
+      window.addEventListener('dragenter', (e) => {
+        e.preventDefault();
+        dragCounter++;
+        if (dropOverlay) {
+          dropOverlay.classList.remove('hidden');
+          dropOverlay.classList.add('flex');
+        }
+      });
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        dragCounter = Math.max(0, dragCounter - 1);
+        if (dragCounter === 0 && dropOverlay) {
+          dropOverlay.classList.add('hidden');
+          dropOverlay.classList.remove('flex');
+        }
+      });
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dragCounter = 0;
+        if (dropOverlay) {
+          dropOverlay.classList.add('hidden');
+          dropOverlay.classList.remove('flex');
+        }
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            parseAndApplyMotionJson(String(ev.target.result || ''));
+            showToast(`已透過拖曳匯入動作檔案：${file.name}`);
+          } catch (err) {
+            showToast(`拖曳匯入失敗：${err.message}`);
+          }
+        };
+        reader.readAsText(file, 'utf-8');
+      });
     }
 
     function onWindowResize() {
@@ -3192,6 +3935,7 @@
       if (!container) return;
       const width = container.clientWidth;
       const height = container.clientHeight;
+      if (!width || !height) return;
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
@@ -3205,14 +3949,49 @@
     function animate(now) {
       requestAnimationFrame(animate);
 
+      // 0. 動作序列 JSON 播放器
+      if (seqPlayer.isPlaying) {
+        const speedMult = parseFloat(document.getElementById('select-seq-speed').value) || 1.0;
+        const dtMs = Math.max(0, (now - seqPlayer.lastFrameTs) * speedMult);
+        seqPlayer.lastFrameTs = now;
+
+        const { totalMs } = buildSeqTimelineLayout();
+        const loopEnabled = document.getElementById('chk-seq-loop').checked;
+        let nextTimeMs = seqPlayer.elapsedMs + dtMs;
+
+        if (totalMs <= 0) {
+          pauseSeqPlayback();
+        } else if (nextTimeMs >= totalMs) {
+          if (loopEnabled) {
+            seqPlayer.hasCompletedFirstPass = true;
+            nextTimeMs = nextTimeMs % totalMs;
+            evaluateSequenceAtTime(nextTimeMs, true);
+          } else {
+            evaluateSequenceAtTime(totalMs, true);
+            pauseSeqPlayback();
+            const phaseBadge = document.getElementById('hud-seq-phase-badge');
+            if (phaseBadge) {
+              phaseBadge.className = 'text-[11px] font-mono px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-400/50';
+              phaseBadge.textContent = '動作序列單次播放完成';
+            }
+            showToast('動作序列單次播放完畢');
+          }
+        } else {
+          evaluateSequenceAtTime(nextTimeMs, true);
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+        return;
+      }
+
       let updated = false;
       let shouldPushToServer = false;
 
-      // 1. 左臂獨立三次緩動插值
       if (animLeft.active) {
         const elapsed = now - animLeft.startTime;
         const t = Math.min(elapsed / animLeft.duration, 1.0);
-        const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        const ease = evalJointEasing(t, 'minimumJerk');
         for (let i = 0; i < 7; i++) {
           qLeft[i] = animLeft.startQ[i] + (animLeft.targetQ[i] - animLeft.startQ[i]) * ease;
         }
@@ -3221,11 +4000,10 @@
         if (animLeft.pushToServer) shouldPushToServer = true;
       }
 
-      // 2. 右臂獨立三次緩動插值
       if (animRight.active) {
         const elapsed = now - animRight.startTime;
         const t = Math.min(elapsed / animRight.duration, 1.0);
-        const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        const ease = evalJointEasing(t, 'minimumJerk');
         for (let i = 0; i < 7; i++) {
           qRight[i] = animRight.startQ[i] + (animRight.targetQ[i] - animRight.startQ[i]) * ease;
         }
@@ -3234,35 +4012,28 @@
         if (animRight.pushToServer) shouldPushToServer = true;
       }
 
-      // 3. 外接 JSON 驅動的雙臂異步連續演示 (支援 harmonic 諧波與 keyframes 關鍵幀序列)
       if (asyncDemoActive) {
-        const motion = getActiveMotion();
-        if (motion) {
-          const tSec = ((now - asyncDemoStartTime) / 1000) * demoSpeedMultiplier;
-          const loopCb = document.getElementById('demo-loop-checkbox');
-          const loopEnabled = loopCb ? loopCb.checked : motion.loop;
+        const tSec = (now - asyncDemoStartTime) / 1000;
+        const deg = (d) => (d * Math.PI) / 180;
 
-          const evalRes = motion.type === 'harmonic'
-            ? evaluateHarmonicMotion(motion, tSec)
-            : evaluateKeyframeMotion(motion, tSec, loopEnabled);
+        qLeft[0] = clampJointAngle('left', 0, deg(-46 + 16 * Math.sin(tSec * 1.15)));
+        qLeft[1] = clampJointAngle('left', 1, deg(42 + 18 * Math.cos(tSec * 1.15)));
+        qLeft[2] = clampJointAngle('left', 2, deg(-16 + 14 * Math.sin(tSec * 0.95)));
+        qLeft[3] = clampJointAngle('left', 3, deg(-64 + 22 * Math.cos(tSec * 1.65)));
+        qLeft[4] = clampJointAngle('left', 4, deg(45 * Math.sin(tSec * 1.4)));
+        qLeft[5] = clampJointAngle('left', 5, deg(36 * Math.sin(tSec * 2.8)));
+        qLeft[6] = clampJointAngle('left', 6, deg(26 * Math.cos(tSec * 2.1)));
 
-          qLeft = evalRes.left;
-          qRight = evalRes.right;
+        qRight[0] = clampJointAngle('right', 0, deg(-42 + 18 * Math.cos(tSec * 1.05)));
+        qRight[1] = clampJointAngle('right', 1, deg(-38 - 18 * Math.sin(tSec * 1.05)));
+        qRight[2] = clampJointAngle('right', 2, deg(16 + 14 * Math.cos(tSec * 0.85)));
+        qRight[3] = clampJointAngle('right', 3, deg(-60 + 24 * Math.sin(tSec * 1.45)));
+        qRight[4] = clampJointAngle('right', 4, deg(65 * Math.cos(tSec * 1.35)));
+        qRight[5] = clampJointAngle('right', 5, deg(32 * Math.cos(tSec * 2.4)));
+        qRight[6] = clampJointAngle('right', 6, deg(-24 * Math.sin(tSec * 1.9)));
 
-          if (evalRes.stepLabel && evalRes.stepLabel !== lastDemoStepLabel) {
-            lastDemoStepLabel = evalRes.stepLabel;
-            const descEl = document.getElementById('demo-motion-desc');
-            if (descEl) descEl.textContent = `目前階段：${evalRes.stepLabel}`;
-          }
-
-          updated = true;
-          shouldPushToServer = true;
-
-          if (evalRes.finished) {
-            stopAsyncDemo();
-            showToast(`「${motion.name}」單次播放完成`);
-          }
-        }
+        updated = true;
+        shouldPushToServer = true;
       }
 
       if (updated) {
@@ -3276,20 +4047,76 @@
 
     /**
      * ============================================================================
-     * 6. 選單自動隱藏 (Menu Auto-Hide) 與邊緣感應控制邏輯
+     * 6. 雙分頁切換、可摺疊面板與選單自動隱藏控制邏輯
      * ============================================================================
      */
-    let menuAutoHideEnabled = true;
+    let menuAutoHideEnabled = false;
     let menuVisible = true;
     let menuHideTimer = null;
     let hudFadeTimer = null;
     let isPointerInDrawer = false;
     let isMenuInteracting = false;
+    let activeSidebarTab = 'control';
+
+    function switchSidebarTab(tabName) {
+      activeSidebarTab = tabName === 'design' ? 'design' : 'control';
+      const panelControl = document.getElementById('tab-panel-control');
+      const panelDesign = document.getElementById('tab-panel-design');
+      const btnControl = document.getElementById('tab-btn-control');
+      const btnDesign = document.getElementById('tab-btn-design');
+      const drawer = document.getElementById('control-menu-drawer');
+
+      if (!panelControl || !panelDesign || !btnControl || !btnDesign) return;
+
+      if (activeSidebarTab === 'control') {
+        panelControl.classList.remove('hidden');
+        panelControl.classList.add('flex');
+        panelDesign.classList.add('hidden');
+        panelDesign.classList.remove('flex');
+
+        btnControl.className = 'py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 bg-amber-500/20 text-amber-200 border border-amber-400/60 shadow-sm';
+        btnDesign.className = 'py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 bg-slate-900/80 text-slate-400 hover:text-slate-200 border border-slate-800';
+      } else {
+        panelDesign.classList.remove('hidden');
+        panelDesign.classList.add('flex');
+        panelControl.classList.add('hidden');
+        panelControl.classList.remove('flex');
+
+        btnDesign.className = 'py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 bg-sky-500/20 text-sky-200 border border-sky-400/60 shadow-sm';
+        btnControl.className = 'py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 bg-slate-900/80 text-slate-400 hover:text-slate-200 border border-slate-800';
+        highlightActiveKeyframeCard();
+      }
+
+      if (drawer) {
+        drawer.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    function toggleCollapsiblePanel(panelId, chevronId) {
+      const panel = document.getElementById(panelId);
+      const chevron = document.getElementById(chevronId);
+      if (!panel) return;
+      const isHidden = panel.classList.contains('hidden');
+      if (isHidden) {
+        panel.classList.remove('hidden');
+        if (chevron) chevron.textContent = '▲ 收合';
+      } else {
+        panel.classList.add('hidden');
+        if (chevron) chevron.textContent = '▼ 展開';
+      }
+    }
+
+    function isJsonModalOpen() {
+      const modal = document.getElementById('json-editor-modal');
+      return modal && !modal.classList.contains('hidden');
+    }
 
     function updateMenuAutoHideUI() {
       const viewport = document.getElementById('viewport-pane');
       const drawer = document.getElementById('control-menu-drawer');
       const edgeTrigger = document.getElementById('menu-edge-trigger');
+      const topRightHud = document.getElementById('top-right-hud');
+      const bottomHud = document.getElementById('bottom-timeline-hud');
       const btnHudAuto = document.getElementById('btn-hud-autohide');
       const hudDot = document.getElementById('hud-autohide-dot');
       const hudText = document.getElementById('hud-autohide-text');
@@ -3301,11 +4128,21 @@
       if (!viewport || !drawer) return;
 
       if (menuAutoHideEnabled) {
-        // 自動隱藏模式：3D 畫布保持 100% 全寬，右側選單為懸浮滑入抽屜
-        viewport.className = 'relative w-full lg:w-full h-[56vh] sm:h-[62vh] lg:h-full bg-slate-900 border-b lg:border-b-0 border-slate-800 flex-shrink-0 transition-all duration-300';
+        viewport.className = 'relative w-full lg:w-full h-[58vh] sm:h-[64vh] lg:h-full bg-slate-900 border-b lg:border-b-0 border-slate-800 flex-shrink-0 transition-all duration-300';
         drawer.className =
-          'w-full lg:fixed lg:top-0 lg:right-0 lg:bottom-0 lg:w-[450px] xl:w-[490px] lg:z-30 lg:overflow-y-auto bg-slate-950/95 backdrop-blur-xl lg:border-l lg:border-slate-800 lg:shadow-2xl p-4 sm:p-5 flex flex-col gap-4 ' +
-          (menuVisible ? 'lg:translate-x-0 opacity-100 pointer-events-auto' : 'hidden lg:flex lg:translate-x-full opacity-0 pointer-events-none');
+          'w-full lg:fixed lg:top-0 lg:right-0 lg:bottom-0 lg:w-[465px] xl:w-[510px] lg:z-30 lg:overflow-y-auto bg-slate-950/95 backdrop-blur-xl lg:border-l lg:border-slate-800 lg:shadow-2xl p-4 sm:p-5 flex-col gap-4 ' +
+          (menuVisible ? 'flex lg:translate-x-0 opacity-100 pointer-events-auto' : 'flex lg:translate-x-full lg:opacity-0 lg:pointer-events-none');
+
+        if (topRightHud) {
+          topRightHud.className =
+            'hud-auto-fade absolute top-3 right-3 sm:top-4 sm:right-4 flex flex-col items-end gap-2 z-10 transition-all duration-300 ' +
+            (menuVisible ? 'lg:right-[480px] xl:right-[525px]' : '');
+        }
+        if (bottomHud) {
+          bottomHud.className =
+            'absolute bottom-3 left-3 right-3 sm:left-4 sm:right-4 z-10 flex flex-col gap-1.5 pointer-events-none transition-all duration-300 ' +
+            (menuVisible ? 'lg:right-[480px] xl:right-[525px]' : '');
+        }
 
         if (edgeTrigger) {
           edgeTrigger.classList.toggle('lg:hidden', menuVisible);
@@ -3316,19 +4153,26 @@
         if (hudDot) hudDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
         if (hudText) hudText.textContent = '選單自動隱藏: 開';
         if (btnDrawerAuto) {
-          btnDrawerAuto.className = 'px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 hover:bg-emerald-500/30 transition';
+          btnDrawerAuto.className = 'px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 hover:bg-emerald-500/30 transition';
           btnDrawerAuto.textContent = '自動隱藏: 開';
         }
         if (drawerLabel) drawerLabel.textContent = '自動隱藏已啟用（滑鼠離開自動收合）';
         if (drawerDot) drawerDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
       } else {
-        // 釘選固定模式：左右並排顯示，或手動完全收合
         if (menuVisible) {
-          viewport.className = 'relative w-full lg:w-[58%] xl:w-[62%] h-[56vh] sm:h-[62vh] lg:h-full bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-800 flex-shrink-0 transition-all duration-300';
+          viewport.className = 'relative w-full lg:w-[58%] xl:w-[62%] h-[58vh] sm:h-[64vh] lg:h-full bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-800 flex-shrink-0 transition-all duration-300';
           drawer.className = 'w-full lg:w-[42%] xl:w-[38%] lg:h-full lg:overflow-y-auto bg-slate-950 p-4 sm:p-5 flex flex-col gap-4 lg:translate-x-0 opacity-100 pointer-events-auto';
         } else {
-          viewport.className = 'relative w-full lg:w-full h-[56vh] sm:h-[62vh] lg:h-full bg-slate-900 border-b lg:border-b-0 border-slate-800 flex-shrink-0 transition-all duration-300';
+          viewport.className = 'relative w-full lg:w-full h-[58vh] sm:h-[64vh] lg:h-full bg-slate-900 border-b lg:border-b-0 border-slate-800 flex-shrink-0 transition-all duration-300';
           drawer.className = 'hidden';
+        }
+
+        if (topRightHud) {
+          topRightHud.className = 'hud-auto-fade absolute top-3 right-3 sm:top-4 sm:right-4 flex flex-col items-end gap-2 z-10';
+          topRightHud.style.opacity = '1';
+        }
+        if (bottomHud) {
+          bottomHud.className = 'absolute bottom-3 left-3 right-3 sm:left-4 sm:right-4 z-10 flex flex-col gap-1.5 pointer-events-none';
         }
 
         if (edgeTrigger) edgeTrigger.classList.add('lg:hidden');
@@ -3338,7 +4182,7 @@
         if (hudDot) hudDot.className = 'w-2 h-2 rounded-full bg-slate-400';
         if (hudText) hudText.textContent = '選單自動隱藏: 關';
         if (btnDrawerAuto) {
-          btnDrawerAuto.className = 'px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition';
+          btnDrawerAuto.className = 'px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition';
           btnDrawerAuto.textContent = '自動隱藏: 關';
         }
         if (drawerLabel) drawerLabel.textContent = '選單已固定顯示（點擊收合可全螢幕檢視）';
@@ -3361,11 +4205,12 @@
       updateMenuAutoHideUI();
     }
 
-    function scheduleMenuAutoHide(delayMs = 1200) {
+    function scheduleMenuAutoHide(delayMs = 2000) {
       if (!menuAutoHideEnabled) return;
       if (menuHideTimer) clearTimeout(menuHideTimer);
 
       menuHideTimer = setTimeout(() => {
+        if (isJsonModalOpen()) return;
         const drawer = document.getElementById('control-menu-drawer');
         const activeEl = document.activeElement;
         const isTypingInDrawer =
@@ -3385,7 +4230,7 @@
       if (menuAutoHideEnabled) {
         updateMenuAutoHideUI();
         if (!isPointerInDrawer) {
-          scheduleMenuAutoHide(1400);
+          scheduleMenuAutoHide(2200);
         }
         showToast('已開啟「選單自動隱藏」：滑鼠移至螢幕右側自動展開，離開自動收合');
       } else {
@@ -3398,15 +4243,14 @@
       const nextState = !menuVisible;
       setMenuVisible(nextState);
       if (nextState && menuAutoHideEnabled && !isPointerInDrawer) {
-        scheduleMenuAutoHide(2200);
+        scheduleMenuAutoHide(2600);
       }
     }
 
     function wakeFloatingHuds() {
       const topLeft = document.getElementById('top-left-hud');
       const topRight = document.getElementById('top-right-hud');
-      const bottomLegend = document.getElementById('bottom-left-legend');
-      [topLeft, topRight, bottomLegend].forEach((el) => {
+      [topLeft, topRight].forEach((el) => {
         if (el) el.style.opacity = '1';
       });
 
@@ -3415,8 +4259,7 @@
 
       hudFadeTimer = setTimeout(() => {
         if (!menuAutoHideEnabled) return;
-        if (topRight && !topRight.matches(':hover')) topRight.style.opacity = '0.28';
-        if (bottomLegend) bottomLegend.style.opacity = '0.25';
+        if (topRight && !topRight.matches(':hover')) topRight.style.opacity = '0.32';
       }, 3200);
     }
 
@@ -3444,8 +4287,8 @@
 
         drawer.addEventListener('mouseleave', () => {
           isPointerInDrawer = false;
-          if (menuAutoHideEnabled && !isMenuInteracting) {
-            scheduleMenuAutoHide(1100);
+          if (menuAutoHideEnabled && !isMenuInteracting && !isJsonModalOpen()) {
+            scheduleMenuAutoHide(2200);
           }
         });
 
@@ -3458,8 +4301,8 @@
         });
 
         drawer.addEventListener('focusout', () => {
-          if (menuAutoHideEnabled && !isPointerInDrawer && !isMenuInteracting) {
-            scheduleMenuAutoHide(1100);
+          if (menuAutoHideEnabled && !isPointerInDrawer && !isMenuInteracting && !isJsonModalOpen()) {
+            scheduleMenuAutoHide(2200);
           }
         });
       }
@@ -3467,13 +4310,12 @@
       window.addEventListener('pointerup', () => {
         if (isMenuInteracting) {
           isMenuInteracting = false;
-          if (menuAutoHideEnabled && !isPointerInDrawer) {
-            scheduleMenuAutoHide(1200);
+          if (menuAutoHideEnabled && !isPointerInDrawer && !isJsonModalOpen()) {
+            scheduleMenuAutoHide(2200);
           }
         }
       });
 
-      // 在 3D 畫布上按住旋轉/縮放視角時，立即自動收合右側選單以獲得無遮擋視野
       if (canvasEl) {
         canvasEl.addEventListener('pointerdown', () => {
           if (menuAutoHideEnabled && menuVisible) {
@@ -3492,19 +4334,33 @@
 
       window.addEventListener('mousemove', wakeFloatingHuds, { passive: true });
 
-      // 鍵盤快捷鍵 H：快速切換選單展開/收合
+      // 鍵盤快捷鍵：Space 播放/暫停動作序列，H 切換右側選單，1/2 切換控制/設計分頁
       window.addEventListener('keydown', (e) => {
         const tag = e.target && e.target.tagName;
         if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-        if (e.key === 'h' || e.key === 'H') {
+        if (isJsonModalOpen()) {
+          if (e.key === 'Escape') closeJsonModal();
+          return;
+        }
+        if (e.code === 'Space') {
+          e.preventDefault();
+          toggleSeqPlayback();
+        } else if (e.key === 'h' || e.key === 'H') {
           toggleMenuVisibility();
+        } else if (e.key === '1') {
+          setMenuVisible(true);
+          switchSidebarTab('control');
+        } else if (e.key === '2') {
+          setMenuVisible(true);
+          switchSidebarTab('design');
         }
       });
 
       updateMenuAutoHideUI();
       wakeFloatingHuds();
-      // 首次載入展示 2.4 秒後自動收合右側選單
-      scheduleMenuAutoHide(2400);
+      if (menuAutoHideEnabled) {
+        scheduleMenuAutoHide(2400);
+      }
     }
 
     window.onload = function () {
@@ -3513,10 +4369,11 @@
       bindUIListeners();
       if (updateTorsoWidthCallback) updateTorsoWidthCallback();
       rebuildGeometryCallbacks.forEach((fn) => fn());
+      renderKeyframeCards();
+      switchSidebarTab('control');
       syncAllSliders();
       updateArmAndTelemetry(false);
       fillIkFromCurrentPose();
-      loadDefaultMotionsJson(false);
       initMenuAutoHide();
       pollFlaskServerState(true);
       setInterval(() => pollFlaskServerState(false), 250);
