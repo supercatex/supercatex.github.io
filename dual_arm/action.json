@@ -1,0 +1,375 @@
+{
+"name": "dual_arm_hand_dance_60s",
+"description": "雙臂 7-DoF 人形機器人一分鐘手勢舞蹈（無碰撞安全版 · 共 45 格 · 總長 60.00 秒 · C² 零頓挫停留接合）",
+"angle_unit": "deg",
+"loop": true,
+"link_lengths": {
+"W": 0.18,
+"L1": 0.20,
+"L2": 0.20,
+"L3": 0.16,
+"J1_cant_deg": 10
+},
+"keyframes": [
+{
+"name": "01. 初始安全垂放待命",
+"transition_ms": 1000,
+"hold_ms": 500,
+"easing": "minimumJerk",
+"left_deg": [0, 8, 0, -10, 0, 0, 0],
+"right_deg": [0, -8, 0, -10, 0, 0, 0]
+},
+{
+"name": "02. 雙臂外展前屈起手式",
+"transition_ms": 1100,
+"hold_ms": 350,
+"easing": "minimumJerk",
+"left_deg": [-45, 28, 8, -85, 25, -25, 12],
+"right_deg": [-45, -28, -8, -85, -25, -25, -12]
+},
+{
+"name": "03. 雙腕外翻展掌亮相",
+"transition_ms": 950,
+"hold_ms": 350,
+"easing": "minimumJerk",
+"left_deg": [-52, 32, 14, -88, -50, 32, -18],
+"right_deg": [-52, -32, -14, -88, 50, 32, 18]
+},
+{
+"name": "04. 左手引導波浪高點",
+"transition_ms": 950,
+"hold_ms": 300,
+"easing": "minimumJerk",
+"left_deg": [-78, 46, 18, -62, -35, 35, 24],
+"right_deg": [-35, -26, -6, -102, 25, -24, -14]
+},
+{
+"name": "05. 右手呼應波浪高點",
+"transition_ms": 950,
+"hold_ms": 300,
+"easing": "minimumJerk",
+"left_deg": [-35, 26, 6, -102, -25, -24, 14],
+"right_deg": [-78, -46, -18, -62, 35, 35, -24]
+},
+{
+"name": "06. 雙臂平行前框定格",
+"transition_ms": 1050,
+"hold_ms": 450,
+"easing": "minimumJerk",
+"left_deg": [-60, 26, 4, -88, 35, 18, -12],
+"right_deg": [-60, -26, -4, -88, -35, 18, 12]
+},
+{
+"name": "07. 雙肩安全距離切分頓點",
+"transition_ms": 850,
+"hold_ms": 900,
+"easing": "minimumJerk",
+"left_deg": [-55, 30, 6, -95, 0, -34, 0],
+"right_deg": [-55, -30, -6, -95, 0, -34, 0]
+},
+{
+"name": "08. 機械折角・左高右低L型框",
+"transition_ms": 850,
+"hold_ms": 500,
+"easing": "minimumJerk",
+"left_deg": [-88, 44, 14, -90, 45, 28, -20],
+"right_deg": [-28, -28, -8, -90, -45, -28, 20]
+},
+{
+"name": "09. 機械折角・腕部反折切線",
+"transition_ms": 750,
+"hold_ms": 450,
+"easing": "minimumJerk",
+"left_deg": [-88, 44, 14, -90, -45, -35, 25],
+"right_deg": [-28, -28, -8, -90, 45, 35, -25]
+},
+{
+"name": "10. 機械折角・右高左低鏡像框",
+"transition_ms": 900,
+"hold_ms": 500,
+"easing": "minimumJerk",
+"left_deg": [-28, 28, 8, -90, 45, -28, -20],
+"right_deg": [-88, -44, -14, -90, -45, 28, 20]
+},
+{
+"name": "11. 機械折角・雙腕同步下壓",
+"transition_ms": 750,
+"hold_ms": 450,
+"easing": "minimumJerk",
+"left_deg": [-32, 30, 8, -92, -30, -36, 16],
+"right_deg": [-85, -45, -14, -92, 30, -36, -16]
+},
+{
+"name": "12. 幾何矩形・雙臂側展直角",
+"transition_ms": 950,
+"hold_ms": 550,
+"easing": "minimumJerk",
+"left_deg": [-18, 78, 10, -90, 0, 32, 0],
+"right_deg": [-18, -78, -10, -90, 0, 32, 0]
+},
+{
+"name": "13. 幾何矩形・外展折肘方框",
+"transition_ms": 850,
+"hold_ms": 550,
+"easing": "minimumJerk",
+"left_deg": [-48, 62, 5, -90, 60, -25, 20],
+"right_deg": [-48, -62, -5, -90, -60, -25, -20]
+},
+{
+"name": "14. 階梯錯位・左臂上托右臂下切",
+"transition_ms": 900,
+"hold_ms": 500,
+"easing": "minimumJerk",
+"left_deg": [-95, 48, 18, -80, -35, 35, -18],
+"right_deg": [-22, -34, -10, -100, 35, -35, 18]
+},
+{
+"name": "15. 階梯錯位・雙手平推定格",
+"transition_ms": 900,
+"hold_ms": 550,
+"easing": "minimumJerk",
+"left_deg": [-68, 30, 8, -62, 0, 36, 0],
+"right_deg": [-68, -30, -8, -62, 0, 36, 0]
+},
+{
+"name": "16. 齒輪咬合・交替旋腕 A",
+"transition_ms": 750,
+"hold_ms": 300,
+"easing": "minimumJerk",
+"left_deg": [-65, 32, 10, -75, 65, 22, 28],
+"right_deg": [-65, -32, -10, -75, -65, -22, -28]
+},
+{
+"name": "17. 齒輪咬合・交替旋腕 B",
+"transition_ms": 750,
+"hold_ms": 300,
+"easing": "minimumJerk",
+"left_deg": [-65, 32, 10, -75, -65, -22, -28],
+"right_deg": [-65, -32, -10, -75, 65, 22, 28]
+},
+{
+"name": "18. 幾何收束・平行雙盾預備",
+"transition_ms": 700,
+"hold_ms": 300,
+"easing": "minimumJerk",
+"left_deg": [-58, 28, 4, -95, 25, 18, -15],
+"right_deg": [-42, -28, -4, -105, -25, 18, 15]
+},
+{
+"name": "19. 全臂波浪・左腕高揚起波",
+"transition_ms": 900,
+"hold_ms": 200,
+"easing": "minimumJerk",
+"left_deg": [-85, 65, 25, -35, -40, 36, 30],
+"right_deg": [-35, -28, -10, -95, 20, -25, -15]
+},
+{
+"name": "20. 全臂波浪・左肘沉降傳導",
+"transition_ms": 900,
+"hold_ms": 200,
+"easing": "minimumJerk",
+"left_deg": [-30, 52, 12, -110, 35, -32, -25],
+"right_deg": [-48, -34, -8, -78, -20, 20, 15]
+},
+{
+"name": "21. 全臂波浪・雙肩橫向過波",
+"transition_ms": 950,
+"hold_ms": 150,
+"easing": "minimumJerk",
+"left_deg": [-52, 36, 10, -75, 0, 15, 10],
+"right_deg": [-52, -36, -10, -75, 0, 15, -10]
+},
+{
+"name": "22. 全臂波浪・右肘沉降承接",
+"transition_ms": 900,
+"hold_ms": 200,
+"easing": "minimumJerk",
+"left_deg": [-48, 34, 8, -78, 20, 20, -15],
+"right_deg": [-30, -52, -12, -110, -35, -32, 25]
+},
+{
+"name": "23. 全臂波浪・右腕高揚釋放",
+"transition_ms": 900,
+"hold_ms": 200,
+"easing": "minimumJerk",
+"left_deg": [-35, 28, 10, -95, -20, -25, 15],
+"right_deg": [-85, -65, -25, -35, 40, 36, -30]
+},
+{
+"name": "24. 雙手畫圓・外展上弧",
+"transition_ms": 1100,
+"hold_ms": 200,
+"easing": "minimumJerk",
+"left_deg": [-95, 82, 20, -45, -30, 28, 22],
+"right_deg": [-95, -82, -20, -45, 30, 28, -22]
+},
+{
+"name": "25. 雙手畫圓・外側下弧收勢",
+"transition_ms": 1100,
+"hold_ms": 200,
+"easing": "minimumJerk",
+"left_deg": [-25, 28, 6, -105, 45, -30, -20],
+"right_deg": [-25, -28, -6, -105, -45, -30, 20]
+},
+{
+"name": "26. 四連桿特寫・左前臂前伸推拉 A",
+"transition_ms": 950,
+"hold_ms": 350,
+"easing": "minimumJerk",
+"left_deg": [-50, 34, 8, -88, 35, 36, 25],
+"right_deg": [-25, -26, -12, -115, -25, -15, -10]
+},
+{
+"name": "27. 四連桿特寫・左腕反折推拉 B",
+"transition_ms": 800,
+"hold_ms": 350,
+"easing": "minimumJerk",
+"left_deg": [-50, 34, 8, -88, 35, -36, -25],
+"right_deg": [-30, -28, -12, -110, -25, 15, 10]
+},
+{
+"name": "28. 四連桿特寫・右前臂前伸推拉 A",
+"transition_ms": 950,
+"hold_ms": 350,
+"easing": "minimumJerk",
+"left_deg": [-25, 26, 12, -115, 25, -15, 10],
+"right_deg": [-50, -34, -8, -88, -35, 36, -25]
+},
+{
+"name": "29. 四連桿特寫・右腕反折推拉 B",
+"transition_ms": 800,
+"hold_ms": 350,
+"easing": "minimumJerk",
+"left_deg": [-30, 28, 12, -110, 25, 15, -10],
+"right_deg": [-50, -34, -8, -88, -35, -36, 25]
+},
+{
+"name": "30. 雙臂律動回正蓄力",
+"transition_ms": 750,
+"hold_ms": 250,
+"easing": "minimumJerk",
+"left_deg": [-45, 32, 6, -85, 0, 0, 0],
+"right_deg": [-45, -32, -6, -85, 0, 0, 0]
+},
+{
+"name": "31. 空間對角・左上右下大延展",
+"transition_ms": 1100,
+"hold_ms": 500,
+"easing": "minimumJerk",
+"left_deg": [-118, 95, 25, -20, -35, 30, 20],
+"right_deg": [-15, -35, -20, -45, 40, -30, -20]
+},
+{
+"name": "32. 空間對角・高位腕花翻轉",
+"transition_ms": 850,
+"hold_ms": 350,
+"easing": "minimumJerk",
+"left_deg": [-118, 95, 25, -25, 55, -32, -25],
+"right_deg": [-15, -35, -20, -45, -40, 32, 25]
+},
+{
+"name": "33. 空間對角・右上左下大延展",
+"transition_ms": 1150,
+"hold_ms": 550,
+"easing": "minimumJerk",
+"left_deg": [-15, 35, 20, -45, -40, -30, 20],
+"right_deg": [-118, -95, -25, -20, 35, 30, -20]
+},
+{
+"name": "34. 空間對角・高位雙腕呼應",
+"transition_ms": 850,
+"hold_ms": 350,
+"easing": "minimumJerk",
+"left_deg": [-15, 35, 20, -45, 40, 32, -25],
+"right_deg": [-118, -95, -25, -25, -55, -32, 25]
+},
+{
+"name": "35. 雙臂V字高舉展開",
+"transition_ms": 1100,
+"hold_ms": 600,
+"easing": "minimumJerk",
+"left_deg": [-115, 65, 18, -25, -20, 28, -15],
+"right_deg": [-115, -65, -18, -25, 20, 28, 15]
+},
+{
+"name": "36. 雙翼高舉・高位外展折肘",
+"transition_ms": 1000,
+"hold_ms": 600,
+"easing": "minimumJerk",
+"left_deg": [-108, 68, 12, -88, 30, -24, 18],
+"right_deg": [-108, -68, -12, -88, -30, -24, -18]
+},
+{
+"name": "37. 雙翼高舉・對稱展翼滑降",
+"transition_ms": 1100,
+"hold_ms": 400,
+"easing": "minimumJerk",
+"left_deg": [-45, 115, 12, -25, -25, 22, 18],
+"right_deg": [-45, -115, -12, -25, 25, 22, -18]
+},
+{
+"name": "38. 側翼快閃・雙腕雙重切分",
+"transition_ms": 750,
+"hold_ms": 350,
+"easing": "minimumJerk",
+"left_deg": [-45, 105, 12, -45, 45, -34, -22],
+"right_deg": [-45, -105, -12, -45, -45, -34, 22]
+},
+{
+"name": "39. 雙臂安全寬距前伸定格",
+"transition_ms": 900,
+"hold_ms": 500,
+"easing": "minimumJerk",
+"left_deg": [-78, 30, 8, -32, 0, 25, 0],
+"right_deg": [-78, -30, -8, -32, 0, 25, 0]
+},
+{
+"name": "40. 謝幕前奏・雙臂平行護胸勢",
+"transition_ms": 1000,
+"hold_ms": 400,
+"easing": "minimumJerk",
+"left_deg": [-52, 28, 4, -102, 20, 15, -10],
+"right_deg": [-35, -28, -4, -112, -20, 15, 10]
+},
+{
+"name": "41. 雙臂緩慢平展致意",
+"transition_ms": 1150,
+"hold_ms": 450,
+"easing": "minimumJerk",
+"left_deg": [-35, 72, 14, -35, -35, 24, 15],
+"right_deg": [-35, -72, -14, -35, 35, 24, -15]
+},
+{
+"name": "42. 左手高舉揮別 A",
+"transition_ms": 950,
+"hold_ms": 250,
+"easing": "minimumJerk",
+"left_deg": [-112, 58, 18, -62, -20, 30, -20],
+"right_deg": [-38, -28, -6, -92, 0, 18, 0]
+},
+{
+"name": "43. 左手高舉揮別 B",
+"transition_ms": 750,
+"hold_ms": 250,
+"easing": "minimumJerk",
+"left_deg": [-112, 42, 12, -80, -10, -22, 18],
+"right_deg": [-38, -28, -6, -92, 0, 18, 0]
+},
+{
+"name": "44. 雙手對稱禮敬收勢",
+"transition_ms": 1050,
+"hold_ms": 650,
+"easing": "minimumJerk",
+"left_deg": [-48, 28, 4, -98, 25, 12, -10],
+"right_deg": [-48, -28, -4, -98, -25, 12, 10]
+},
+{
+"name": "45. 優雅垂放歸零・舞蹈完成",
+"transition_ms": 1200,
+"hold_ms": 900,
+"easing": "minimumJerk",
+"left_deg": [0, 0, 0, 0, 0, 0, 0],
+"right_deg": [0, 0, 0, 0, 0, 0, 0]
+}
+]
+}
