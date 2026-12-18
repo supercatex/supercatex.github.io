@@ -3,6 +3,7 @@ import time
 import requests
 import numpy as np 
 from robot_ik import *
+import sys 
 
 
 # sudo ip link set can0 up type can bitrate 1000000
@@ -48,6 +49,7 @@ class RobotArm(object):
             q[i] = max(limit_min, min(q[i], limit_max)) * op
 
             x = cur_pos[i]
+            print(_, ":", x)
             if abs(x + np.pi * 2) < abs(x): q[i] -= np.pi * 2 
             if abs(x - np.pi * 2) < abs(x): q[i] += np.pi * 2
 
@@ -74,7 +76,7 @@ class RobotArm(object):
 def sync_with_server_arm_state():
     global arm_R, arm_L
 
-    hz = 50
+    hz = 20
     while True:
         t1 = time.time()
 
@@ -90,9 +92,16 @@ def sync_with_server_arm_state():
 
 
 if __name__ == "__main__":
+    can_left = "can2"
+    can_right = "can3"
+
+    if len(sys.argv) >= 3:
+        can_left = sys.argv[1]
+        can_right = sys.argv[2]
+
     arm_R = RobotArm(
         config={
-            "can": "can3",
+            "can": can_right,
             "bitrate": 1_000_000,
             "motors": {
                 "R1": Motor(id=21, model="rs-02"),
@@ -119,7 +128,7 @@ if __name__ == "__main__":
     )
     arm_L = RobotArm(
         config={
-            "can": "can2",
+            "can": can_left,
             "bitrate": 1_000_000,
             "motors": {
                 "L1": Motor(id=11, model="rs-02"),
@@ -147,8 +156,10 @@ if __name__ == "__main__":
 
     arm_R.connect()
     arm_L.connect()
-    print("R:", arm_R.get_joints())
-    print("L:", arm_L.get_joints())
+    # print("R:", arm_R.get_joints())
+    # while True:
+        # time.sleep(1)
+        # print("L:", [round(x, 2) for x in arm_L.get_joints()])
 
     input("PRESS ENTER")
 
