@@ -1,0 +1,1641 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MuZero Connect4 3D 人機對弈 (supercatex 教室・貓咪與小鳥版)</title>
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
+  <script src="models.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: rgba(30, 41, 59, 0.88);
+      --border: rgba(148, 163, 184, 0.25);
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --accent: #38bdf8;
+      --p1: #ef4444;
+      --p2: #facc15;
+    }
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #1e293b;
+      color: var(--text);
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+    }
+
+    #canvas-container {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    .hud-top {
+      position: absolute;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      padding: 10px 22px;
+      border-radius: 999px;
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.4);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 10;
+    }
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .dot.p1 { background: var(--p1); box-shadow: 0 0 12px var(--p1); }
+    .dot.p2 { background: var(--p2); box-shadow: 0 0 12px var(--p2); }
+
+    .hint-bar {
+      position: absolute;
+      bottom: 18px;
+      left: 20px;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .sidebar {
+      width: 320px;
+      height: 100%;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border-left: 1px solid var(--border);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 20;
+      box-shadow: -8px 0 32px rgba(0,0,0,0.4);
+    }
+    .sidebar h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .badge {
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      font-weight: 500;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    button {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid #475569;
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: #38bdf8;
+      font-weight: 600;
+      font-size: 1rem;
+      padding: 12px;
+      box-shadow: 0 6px 16px rgba(2, 132, 199, 0.35);
+    }
+    button.primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    button.primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+    button.toggle-on {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: #10b981;
+      color: #a7f3d0;
+    }
+
+    /* 先後手簡單按鈕組 */
+    .side-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .side-btn {
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 10px 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .side-btn.active-p1 {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: #ef4444;
+      color: #fee2e2;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.28);
+    }
+    .side-btn.active-p2 {
+      background: rgba(250, 204, 21, 0.2);
+      border-color: #facc15;
+      color: #fef9c3;
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.25);
+    }
+
+    .row-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .col-buttons {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+    .col-btn {
+      padding: 7px 0;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-align: center;
+      border-radius: 7px;
+      background: #0f172a;
+    }
+    .col-btn:hover:not(:disabled) {
+      background: #1e3a8a;
+      border-color: #38bdf8;
+    }
+    .log {
+      flex: 1;
+      background: #070b14;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      line-height: 1.45;
+    }
+
+    .start-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 72px;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    .start-overlay.hidden { opacity: 0; pointer-events: none; }
+    .start-pill {
+      background: rgba(2, 132, 199, 0.28);
+      border: 1px solid rgba(56, 189, 248, 0.65);
+      color: #f0f9ff;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      backdrop-filter: blur(8px);
+      animation: floatPulse 2.2s ease-in-out infinite;
+    }
+    @keyframes floatPulse {
+      0%, 100% { transform: translateY(0); opacity: 0.88; }
+      50% { transform: translateY(-6px); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="canvas-container">
+    <div class="hud-top">
+      <span class="dot" id="turnDot"></span>
+      <span id="statusText">正在從 models.js 載入模型...</span>
+    </div>
+
+    <div class="start-overlay" id="startOverlay">
+      <div class="start-pill">模型就緒後，點擊右側「開始對局」按鈕即可開戰</div>
+    </div>
+
+    <div class="hint-bar">
+      拖曳滑鼠：自由 3D 旋轉 ｜ 滾輪：縮放 ｜ 點擊棋盤上方欄位：落子 ｜ 點擊小貓會喵叫！
+    </div>
+  </div>
+
+  <aside class="sidebar">
+    <h2>
+      MuZero Connect4 3D
+      <span class="badge" id="modelBadge">載入中</span>
+    </h2>
+
+    <label>
+      玩家執棋順序
+      <div class="side-btns">
+        <button id="sideFirstBtn" class="side-btn active-p1">🔴 先手 (紅棋)</button>
+        <button id="sideSecondBtn" class="side-btn">🟡 後手 (黃棋)</button>
+      </div>
+    </label>
+
+    <label>
+      AI MCTS 模擬次數：<span class="badge" id="simVal">80</span>
+      <input type="range" id="simRange" min="10" max="200" step="10" value="80" />
+    </label>
+
+    <button class="primary" id="startBtn" disabled>開始對局</button>
+
+    <div class="row-btns">
+      <button id="soundToggleBtn" class="toggle-on">🔊 音效：開</button>
+      <button id="resetCamBtn">重置視角</button>
+    </div>
+
+    <div class="row-btns">
+      <button id="meowBtn">🐱 摸摸小貓</button>
+      <button id="reloadBtn">重讀模型</button>
+    </div>
+
+    <label>
+      快速落子欄位 (0～6)
+      <div class="col-buttons" id="colButtons"></div>
+    </label>
+
+    <div class="log" id="log">正在解碼 models.js 中的 ONNX 模型...</div>
+  </aside>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    // ==========================================
+    // 0. Web Audio API 音效合成引擎 (免外部音檔)
+    // ==========================================
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playDropClack(intensity = 1.0) {
+      if (!soundEnabled) return;
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(520 + Math.random() * 80, now);
+      osc.frequency.exponentialRampToValueAtTime(140, now + 0.06);
+      gain.gain.setValueAtTime(0.22 * intensity, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    }
+
+    function playClickTick() {
+      if (!soundEnabled) return;
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(680, now);
+      osc.frequency.exponentialRampToValueAtTime(320, now + 0.03);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    }
+
+    function playCatMeow(pitchOffset = 1.0) {
+      if (!soundEnabled) return;
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+
+      osc.type = "sawtooth";
+      const base = 520 * pitchOffset;
+      osc.frequency.setValueAtTime(base * 0.85, now);
+      osc.frequency.linearRampToValueAtTime(base * 1.35, now + 0.14);
+      osc.frequency.linearRampToValueAtTime(base * 0.92, now + 0.36);
+
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(base * 2.1, now);
+      filter.Q.setValueAtTime(2.8, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.11, now + 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.45);
+    }
+
+    function playVictoryFanfare(isWin) {
+      if (!soundEnabled) return;
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const notes = isWin
+        ? [523.25, 659.25, 783.99, 1046.5]
+        : [392.0, 349.23, 329.63, 261.63];
+      notes.forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = isWin ? "triangle" : "sine";
+        const t0 = now + i * 0.12;
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.18, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.45);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.5);
+      });
+    }
+
+    function playDrawSound() {
+      if (!soundEnabled) return;
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      [440, 440].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        const t0 = now + i * 0.18;
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.12, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.28);
+      });
+    }
+
+    const soundToggleBtn = document.getElementById("soundToggleBtn");
+    soundToggleBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundToggleBtn.textContent = soundEnabled ? "🔊 音效：開" : "🔇 音效：關";
+      soundToggleBtn.classList.toggle("toggle-on", soundEnabled);
+      if (soundEnabled) playClickTick();
+    });
+
+    document.getElementById("meowBtn").addEventListener("click", () => {
+      playCatMeow(0.9 + Math.random() * 0.35);
+    });
+
+    // ==========================================
+    // 1. 遊戲與 MCTS 常數 + 先後手按鈕
+    // ==========================================
+    const ROWS = 6, COLS = 7, SUPPORT_SIZE = 2, DISCOUNT = 1.0;
+    const PB_C_BASE = 19652, PB_C_INIT = 1.25;
+
+    let initSession = null;
+    let recSession = null;
+    let modelReady = false;
+
+    let board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+    let player = 1;
+    let selectedSide = 1; // 1: 玩家先手, -1: 玩家後手
+    let humanPlayer = 1;
+    let gameStarted = false;
+    let gameOver = false;
+    let aiThinking = false;
+    let winCells = [];
+
+    const statusText = document.getElementById("statusText");
+    const turnDot = document.getElementById("turnDot");
+    const modelBadge = document.getElementById("modelBadge");
+    const startBtn = document.getElementById("startBtn");
+    const startOverlay = document.getElementById("startOverlay");
+    const sideFirstBtn = document.getElementById("sideFirstBtn");
+    const sideSecondBtn = document.getElementById("sideSecondBtn");
+    const simRange = document.getElementById("simRange");
+    const simVal = document.getElementById("simVal");
+    const logEl = document.getElementById("log");
+    const colButtonsWrap = document.getElementById("colButtons");
+
+    function setSideChoice(side) {
+      selectedSide = side;
+      sideFirstBtn.className = "side-btn" + (side === 1 ? " active-p1" : "");
+      sideSecondBtn.className = "side-btn" + (side === -1 ? " active-p2" : "");
+      playClickTick();
+    }
+    sideFirstBtn.addEventListener("click", () => setSideChoice(1));
+    sideSecondBtn.addEventListener("click", () => setSideChoice(-1));
+
+    simRange.addEventListener("input", () => { simVal.textContent = simRange.value; });
+
+    function addLog(msg) {
+      logEl.textContent += "\n" + msg;
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function setStatus(msg, dotClass = "") {
+      statusText.textContent = msg;
+      turnDot.className = "dot " + dotClass;
+    }
+
+    const colButtons = [];
+    for (let c = 0; c < COLS; c++) {
+      const btn = document.createElement("button");
+      btn.className = "col-btn";
+      btn.textContent = String(c);
+      btn.disabled = true;
+      btn.addEventListener("click", () => onHumanMove(c));
+      colButtonsWrap.appendChild(btn);
+      colButtons.push(btn);
+    }
+
+    function updateColButtons() {
+      const legal = getLegalActions();
+      for (let c = 0; c < COLS; c++) {
+        colButtons[c].disabled = !gameStarted || gameOver || aiThinking || player !== humanPlayer || !legal.includes(c);
+      }
+    }
+
+    // ==========================================
+    // 2. Three.js 3D 室內教室場景與 supercatex 黑板
+    // ==========================================
+    const container = document.getElementById("canvas-container");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xcbd5e1);
+    scene.fog = new THREE.FogExp2(0xe2e8f0, 0.012);
+
+    const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 120);
+    camera.position.set(2.8, 3.2, 14.8);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 6.5;
+    controls.maxDistance = 24;
+    controls.maxPolarAngle = Math.PI / 2 + 0.08;
+    controls.target.set(0, 0.2, 0);
+
+    // 燈光
+    scene.add(new THREE.HemisphereLight(0xf8fafc, 0x927657, 0.8));
+
+    const sunLight = new THREE.DirectionalLight(0xfff4d6, 1.35);
+    sunLight.position.set(-14, 11, 7);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 2;
+    sunLight.shadow.camera.far = 45;
+    sunLight.shadow.camera.left = -18;
+    sunLight.shadow.camera.right = 18;
+    sunLight.shadow.camera.top = 14;
+    sunLight.shadow.camera.bottom = -12;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.48);
+    fillLight.position.set(10, 8, 12);
+    scene.add(fillLight);
+
+    // 棋盤尺寸常數
+    const CELL_SPACING = 1.18;
+    const BOARD_W = COLS * CELL_SPACING + 0.6;
+    const BOARD_H = ROWS * CELL_SPACING + 0.6;
+    const BOARD_D = 0.55;
+    const hw = BOARD_W / 2, hh = BOARD_H / 2;
+    const TABLE_Y = -hh - 0.44;
+    const FLOOR_Y = TABLE_Y - 4.9;
+
+    const roomGroup = new THREE.Group();
+    scene.add(roomGroup);
+
+    // --- 1. 主木質課桌 ---
+    const deskMat = new THREE.MeshStandardMaterial({ color: 0xb98b5b, roughness: 0.62, metalness: 0.05 });
+    const deskMesh = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.45, 7.6), deskMat);
+    deskMesh.position.set(0, TABLE_Y - 0.225, 0);
+    deskMesh.receiveShadow = true;
+    deskMesh.castShadow = true;
+    roomGroup.add(deskMesh);
+
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.5 });
+    [[-7.2, -3.0], [7.2, -3.0], [-7.2, 3.0], [7.2, 3.0]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.42, 4.9, 0.42), legMat);
+      leg.position.set(lx, TABLE_Y - 2.68, lz);
+      leg.receiveShadow = true;
+      roomGroup.add(leg);
+    });
+
+    // --- 2. 教室地板、牆壁與踢腳板 ---
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x9b8065, roughness: 0.8 });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 38), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = FLOOR_Y;
+    floor.receiveShadow = true;
+    roomGroup.add(floor);
+
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.92 });
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(44, 20), wallMat);
+    backWall.position.set(0, FLOOR_Y + 10, -13);
+    backWall.receiveShadow = true;
+    roomGroup.add(backWall);
+
+    const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(38, 20), wallMat);
+    rightWall.rotation.y = -Math.PI / 2;
+    rightWall.position.set(17, FLOOR_Y + 10, 2);
+    rightWall.receiveShadow = true;
+    roomGroup.add(rightWall);
+
+    const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(38, 20), wallMat);
+    leftWall.rotation.y = Math.PI / 2;
+    leftWall.position.set(-16, FLOOR_Y + 10, 2);
+    leftWall.receiveShadow = true;
+    roomGroup.add(leftWall);
+
+    const baseboardMat = new THREE.MeshStandardMaterial({ color: 0x6b4c35, roughness: 0.75 });
+    const bbBack = new THREE.Mesh(new THREE.BoxGeometry(44, 0.55, 0.16), baseboardMat);
+    bbBack.position.set(0, FLOOR_Y + 0.27, -12.92);
+    roomGroup.add(bbBack);
+
+    // --- 3. 後牆：墨綠色黑板 (寫上 supercatex 粉筆字樣) + 時鐘 ---
+    function createChalkboardTexture() {
+      const cv = document.createElement("canvas");
+      cv.width = 1024;
+      cv.height = 384;
+      const ctx = cv.getContext("2d");
+
+      // 黑板底色與輕微粉筆灰質感
+      ctx.fillStyle = "#1e4635";
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      for (let i = 0; i < 650; i++) {
+        ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.035})`;
+        ctx.fillRect(Math.random() * cv.width, Math.random() * cv.height, 6 + Math.random() * 18, 2);
+      }
+
+      // 粉筆框線裝飾
+      ctx.strokeStyle = "rgba(255,255,255,0.22)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(26, 26, cv.width - 52, cv.height - 52);
+
+      // 主標題：supercatex
+      ctx.save();
+      ctx.font = "bold 124px 'Comic Sans MS', 'Chalkboard SE', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+      ctx.shadowColor = "rgba(255, 255, 255, 0.35)";
+      ctx.shadowBlur = 4;
+      ctx.fillText("supercatex", cv.width / 2, cv.height / 2 - 22);
+      ctx.restore();
+
+      // 副標題小粉筆塗鴉
+      ctx.font = "italic 34px 'Comic Sans MS', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(254, 240, 138, 0.86)";
+      ctx.fillText("MuZero Connect 4  •  Cat Classroom", cv.width / 2, cv.height / 2 + 78);
+
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const chalkBoardGroup = new THREE.Group();
+    chalkBoardGroup.position.set(0, 2.8, -12.8);
+    chalkBoardGroup.add(
+      new THREE.Mesh(new THREE.BoxGeometry(16.6, 5.8, 0.2), new THREE.MeshStandardMaterial({ color: 0x785032, roughness: 0.7 })),
+      new THREE.Mesh(new THREE.BoxGeometry(15.8, 5.1, 0.24), new THREE.MeshStandardMaterial({ color: 0x1e4635, roughness: 0.88 }))
+    );
+    // 黑板正面 supercatex 貼圖層
+    const chalkTextPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(15.7, 5.0),
+      new THREE.MeshStandardMaterial({ map: createChalkboardTexture(), roughness: 0.9 })
+    );
+    chalkTextPlane.position.set(0, 0, 0.125);
+    chalkBoardGroup.add(chalkTextPlane);
+
+    const trayMesh = new THREE.Mesh(new THREE.BoxGeometry(15.8, 0.16, 0.55), new THREE.MeshStandardMaterial({ color: 0x785032, roughness: 0.65 }));
+    trayMesh.position.set(0, -2.55, 0.25);
+    chalkBoardGroup.add(trayMesh);
+    const eraser = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.28, 0.35), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.9 }));
+    eraser.position.set(-3.2, -2.35, 0.32);
+    chalkBoardGroup.add(eraser);
+    [[-1.8, 0xffffff], [-1.2, 0xfef08a], [-0.7, 0x93c5fd]].forEach(([cx, col]) => {
+      const chalk = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.45, 8), new THREE.MeshBasicMaterial({ color: col }));
+      chalk.rotation.z = Math.PI / 2;
+      chalk.position.set(cx, -2.44, 0.35);
+      chalkBoardGroup.add(chalk);
+    });
+    roomGroup.add(chalkBoardGroup);
+
+    const clockGroup = new THREE.Group();
+    clockGroup.position.set(0, 7.2, -12.75);
+    const clockRim = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.18, 32), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4 }));
+    clockRim.rotation.x = Math.PI / 2;
+    const clockFace = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.2, 32), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+    clockFace.rotation.x = Math.PI / 2;
+    const hourHand = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.05), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+    hourHand.position.set(0, 0.18, 0.12);
+    const minHand = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.62, 0.05), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    minHand.position.set(0, 0.24, 0.14);
+    clockGroup.add(clockRim, clockFace, hourHand, minHand);
+    roomGroup.add(clockGroup);
+
+    // --- 4. 左牆：窗戶 + 窗簾 ---
+    const windowSky = new THREE.Mesh(new THREE.PlaneGeometry(11, 6.2), new THREE.MeshBasicMaterial({ color: 0xbae6fd }));
+    windowSky.rotation.y = Math.PI / 2;
+    windowSky.position.set(-15.85, 3.2, -1);
+    roomGroup.add(windowSky);
+
+    const winFrameMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 });
+    const winHBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 11.2), winFrameMat);
+    winHBar.position.set(-15.8, 3.2, -1);
+    const winVBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 6.4, 0.22), winFrameMat);
+    winVBar.position.set(-15.8, 3.2, -1);
+    roomGroup.add(winHBar, winVBar);
+
+    const curtainMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, transparent: true, opacity: 0.78, side: THREE.DoubleSide });
+    [-5.4, 3.4].forEach((cz) => {
+      const curtain = new THREE.Mesh(new THREE.BoxGeometry(0.25, 6.8, 2.2), curtainMat);
+      curtain.position.set(-15.35, 3.0, cz);
+      roomGroup.add(curtain);
+    });
+
+    // --- 5. 右後方：木質書櫃 ---
+    const shelfGroup = new THREE.Group();
+    shelfGroup.position.set(12.2, FLOOR_Y + 3.2, -11.4);
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.75 });
+    shelfGroup.add(
+      new THREE.Mesh(new THREE.BoxGeometry(4.6, 6.4, 1.4), new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85 }))
+    );
+    for (let i = 0; i < 4; i++) {
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 1.5), woodMat);
+      plank.position.set(0, -2.4 + i * 1.6, 0.05);
+      shelfGroup.add(plank);
+      const bookColors = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0x8b5cf6, 0xec4899];
+      for (let b = 0; b < 6; b++) {
+        const bh = 0.8 + (b % 3) * 0.18;
+        const bk = new THREE.Mesh(new THREE.BoxGeometry(0.36, bh, 0.9), new THREE.MeshStandardMaterial({ color: bookColors[(b + i) % bookColors.length], roughness: 0.65 }));
+        bk.position.set(-1.5 + b * 0.48, -2.4 + i * 1.6 + 0.08 + bh / 2, 0.1);
+        shelfGroup.add(bk);
+      }
+    }
+    roomGroup.add(shelfGroup);
+
+    // --- 6. 後方左側：軟木佈告欄 ---
+    const corkBoard = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.2, 0.15), new THREE.MeshStandardMaterial({ color: 0xc2925f, roughness: 0.95 }));
+    corkBoard.position.set(-11.8, 3.0, -12.82);
+    roomGroup.add(corkBoard);
+    [[-12.6, 3.5, 0xfef08a], [-11.0, 3.2, 0xbfdbfe], [-11.8, 2.2, 0xfecaca]].forEach(([px, py, col]) => {
+      const note = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.3), new THREE.MeshBasicMaterial({ color: col }));
+      note.position.set(px, py, -12.72);
+      roomGroup.add(note);
+    });
+
+    // --- 7. 角落盆栽 ---
+    const plantGroup = new THREE.Group();
+    plantGroup.position.set(-12.2, FLOOR_Y, -9.8);
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.68, 1.5, 20), new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.8 }));
+    pot.position.y = 0.75;
+    pot.castShadow = true;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 2.2, 10), new THREE.MeshStandardMaterial({ color: 0x5c3a21 }));
+    stem.position.y = 2.1;
+    const foliageMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 });
+    const leaf1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), foliageMat);
+    leaf1.position.set(0, 3.4, 0);
+    const leaf2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 0), new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.7 }));
+    leaf2.position.set(0.65, 2.8, 0.4);
+    const leaf3 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.78, 0), foliageMat);
+    leaf3.position.set(-0.6, 3.0, -0.35);
+    plantGroup.add(pot, stem, leaf1, leaf2, leaf3);
+    roomGroup.add(plantGroup);
+
+    // --- 8. 課桌小物 ---
+    const book1 = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.35, 1.7), new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.7 }));
+    book1.position.set(5.8, TABLE_Y + 0.18, -1.6);
+    book1.rotation.y = -0.22;
+    book1.castShadow = true;
+    roomGroup.add(book1);
+    const book2 = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.26, 1.4), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.7 }));
+    book2.position.set(5.75, TABLE_Y + 0.49, -1.55);
+    book2.rotation.y = -0.08;
+    book2.castShadow = true;
+    roomGroup.add(book2);
+
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.34, 0.85, 20), new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.45 }));
+    cup.position.set(6.2, TABLE_Y + 0.425, 1.4);
+    cup.castShadow = true;
+    roomGroup.add(cup);
+    [[0.12, 0.1, 0xfacc15, 0.12], [-0.1, 0.08, 0x38bdf8, -0.15], [0.02, -0.12, 0x22c55e, 0.08]].forEach(([px, pz, col, tilt]) => {
+      const pencil = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.35, 10), new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 }));
+      pencil.position.set(6.2 + px, TABLE_Y + 0.78, 1.4 + pz);
+      pencil.rotation.z = tilt;
+      roomGroup.add(pencil);
+    });
+
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.33, 0.72, 20), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25 }));
+    mug.position.set(-6.2, TABLE_Y + 0.36, 1.6);
+    mug.castShadow = true;
+    roomGroup.add(mug);
+    const mugHandle = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 10, 20, Math.PI), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25 }));
+    mugHandle.rotation.z = -Math.PI / 2;
+    mugHandle.position.set(-5.86, TABLE_Y + 0.36, 1.6);
+    roomGroup.add(mugHandle);
+
+    const miniPot = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.34, 0.58, 16), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.75 }));
+    miniPot.position.set(-6.0, TABLE_Y + 0.29, -1.8);
+    miniPot.castShadow = true;
+    const miniPlant = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 0), new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.7 }));
+    miniPlant.position.set(-6.0, TABLE_Y + 0.72, -1.8);
+    roomGroup.add(miniPot, miniPlant);
+
+    const cushion1 = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.18, 0.16, 24), new THREE.MeshStandardMaterial({ color: 0xfda4af, roughness: 0.9 }));
+    cushion1.position.set(-5.4, TABLE_Y + 0.08, 2.3);
+    cushion1.receiveShadow = true;
+    roomGroup.add(cushion1);
+
+    const cushion2 = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.08, 0.15, 24), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.9 }));
+    cushion2.position.set(5.4, TABLE_Y + 0.075, -0.3);
+    cushion2.receiveShadow = true;
+    roomGroup.add(cushion2);
+
+    // --- 9. 建立 4 隻不同毛色的小貓 ---
+    const catHitMeshes = [];
+
+    function createCat({ bodyColor, bellyColor, legColor, innerEarColor = 0xfda4af, scale = 1.0, pitch = 1.0, name = "小貓" }) {
+      const cat = new THREE.Group();
+      const furMain = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.75 });
+      const furBelly = new THREE.MeshStandardMaterial({ color: bellyColor, roughness: 0.8 });
+      const furLeg = new THREE.MeshStandardMaterial({ color: legColor, roughness: 0.8 });
+      const darkMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+      const pinkMat = new THREE.MeshStandardMaterial({ color: innerEarColor, roughness: 0.6 });
+
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.55, 8, 16), furMain);
+      body.rotation.x = Math.PI / 2;
+      body.position.set(0, 0.48, 0);
+      body.castShadow = true;
+      cat.add(body);
+
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 12), furBelly);
+      belly.scale.set(0.9, 0.65, 1.3);
+      belly.position.set(0, 0.36, 0.02);
+      cat.add(belly);
+
+      const head = new THREE.Group();
+      head.position.set(0, 0.74, 0.48);
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 16), furMain);
+      skull.scale.set(1.08, 0.95, 1.0);
+      skull.castShadow = true;
+      head.add(skull);
+
+      const earGeo = new THREE.ConeGeometry(0.11, 0.22, 4);
+      [-0.19, 0.19].forEach((ex, i) => {
+        const ear = new THREE.Mesh(earGeo, furMain);
+        ear.position.set(ex, 0.25, 0);
+        ear.rotation.z = i === 0 ? 0.28 : -0.28;
+        const innerEar = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 4), pinkMat);
+        innerEar.position.set(ex, 0.24, 0.05);
+        innerEar.rotation.z = i === 0 ? 0.28 : -0.28;
+        head.add(ear, innerEar);
+      });
+
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 10), darkMat);
+      eyeL.position.set(-0.11, 0.05, 0.27);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.11;
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), pinkMat);
+      nose.position.set(0, -0.02, 0.3);
+      head.add(eyeL, eyeR, nose);
+      cat.add(head);
+
+      const legGeo = new THREE.CylinderGeometry(0.085, 0.075, 0.38, 10);
+      const legs = [];
+      [[-0.17, 0.28], [0.17, 0.28], [-0.17, -0.28], [0.17, -0.28]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(legGeo, furLeg);
+        leg.position.set(lx, 0.19, lz);
+        leg.castShadow = true;
+        cat.add(leg);
+        legs.push(leg);
+      });
+
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 0.52, -0.45);
+      const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.62, 10), furMain);
+      tail.position.set(0, 0.25, -0.18);
+      tail.rotation.x = -0.55;
+      tailPivot.add(tail);
+      cat.add(tailPivot);
+
+      const hitBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.9, 1.1, 1.3),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitBox.position.set(0, 0.55, 0.1);
+      hitBox.userData.isCat = true;
+      hitBox.userData.pitch = pitch;
+      hitBox.userData.name = name;
+      cat.add(hitBox);
+      catHitMeshes.push(hitBox);
+
+      cat.scale.setScalar(scale);
+      return { group: cat, body, head, legs, tailPivot, eyeL, eyeR, pitch, name };
+    }
+
+    const cats = [
+      {
+        ...createCat({ bodyColor: 0xf59e0b, bellyColor: 0xfefce8, legColor: 0xfefce8, scale: 1.0, pitch: 1.0, name: "橘橘" }),
+        waypoints: [
+          new THREE.Vector3(-5.4, TABLE_Y, 2.3),
+          new THREE.Vector3(-2.0, TABLE_Y, 2.65),
+          new THREE.Vector3(2.8, TABLE_Y, 2.55),
+          new THREE.Vector3(5.2, TABLE_Y, 1.8),
+          new THREE.Vector3(5.2, TABLE_Y, -2.5),
+          new THREE.Vector3(-4.5, TABLE_Y, -2.6),
+        ],
+        targetIdx: 1, state: "rest", timer: 3.2, speed: 1.6, phase: 0.0
+      },
+      {
+        ...createCat({ bodyColor: 0xe7e5e4, bellyColor: 0xffffff, legColor: 0x57534e, innerEarColor: 0xd6a6a6, scale: 0.88, pitch: 1.22, name: "奶茶" }),
+        waypoints: [
+          new THREE.Vector3(5.4, TABLE_Y, -0.3),
+          new THREE.Vector3(3.6, TABLE_Y, -2.8),
+          new THREE.Vector3(0.4, TABLE_Y, -2.85),
+          new THREE.Vector3(2.2, TABLE_Y, 2.7),
+          new THREE.Vector3(6.8, TABLE_Y, 2.6),
+        ],
+        targetIdx: 0, state: "rest", timer: 1.8, speed: 1.45, phase: 1.7
+      },
+      {
+        ...createCat({ bodyColor: 0x64748b, bellyColor: 0xf1f5f9, legColor: 0xf1f5f9, scale: 1.15, pitch: 0.82, name: "灰灰" }),
+        waypoints: [
+          new THREE.Vector3(-9.5, FLOOR_Y, -4.0),
+          new THREE.Vector3(-2.5, FLOOR_Y, -6.5),
+          new THREE.Vector3(6.5, FLOOR_Y, -5.8),
+          new THREE.Vector3(8.5, FLOOR_Y, 2.5),
+          new THREE.Vector3(-8.5, FLOOR_Y, 3.0),
+        ],
+        targetIdx: 1, state: "walk", timer: 4.5, speed: 2.1, phase: 3.1
+      },
+      {
+        ...createCat({ bodyColor: 0x1e293b, bellyColor: 0x334155, legColor: 0x0f172a, innerEarColor: 0xf9a8d4, scale: 1.08, pitch: 0.92, name: "煤球" }),
+        waypoints: [
+          new THREE.Vector3(10.5, FLOOR_Y, -7.8),
+          new THREE.Vector3(4.5, FLOOR_Y, -8.2),
+          new THREE.Vector3(-4.0, FLOOR_Y, -8.0),
+          new THREE.Vector3(-9.8, FLOOR_Y, -7.5),
+          new THREE.Vector3(0.0, FLOOR_Y, -5.5),
+        ],
+        targetIdx: 2, state: "walk", timer: 2.5, speed: 1.9, phase: 4.6
+      }
+    ];
+
+    cats.forEach((c) => {
+      c.group.position.copy(c.waypoints[0]);
+      roomGroup.add(c.group);
+    });
+
+    // --- 10. 建立 2 隻在教室內自由飛翔的小鳥 ---
+    function createBird({ bodyColor, wingColor, beakColor = 0xf59e0b, scale = 1.0 }) {
+      const bird = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.6 });
+      const wingMat = new THREE.MeshStandardMaterial({ color: wingColor, roughness: 0.65, side: THREE.DoubleSide });
+      const beakMat = new THREE.MeshStandardMaterial({ color: beakColor, roughness: 0.4 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+
+      // 身體
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), bodyMat);
+      body.scale.set(0.85, 0.8, 1.35);
+      bird.add(body);
+
+      // 頭
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), bodyMat);
+      head.position.set(0, 0.14, 0.25);
+      bird.add(head);
+
+      // 嘴巴
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 6), beakMat);
+      beak.rotation.x = Math.PI / 2;
+      beak.position.set(0, 0.12, 0.44);
+      bird.add(beak);
+
+      // 眼睛
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), eyeMat);
+      eyeL.position.set(-0.08, 0.18, 0.34);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.08;
+      bird.add(eyeL, eyeR);
+
+      // 尾巴
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.32, 4), wingMat);
+      tail.rotation.x = -Math.PI / 2;
+      tail.position.set(0, 0.02, -0.4);
+      bird.add(tail);
+
+      // 左右翅膀 (使用 Pivot 方便上下拍動)
+      const wingGeo = new THREE.BoxGeometry(0.55, 0.035, 0.28);
+      const wingLPivot = new THREE.Group();
+      wingLPivot.position.set(-0.16, 0.08, 0.0);
+      const wingL = new THREE.Mesh(wingGeo, wingMat);
+      wingL.position.set(-0.27, 0, 0);
+      wingLPivot.add(wingL);
+
+      const wingRPivot = new THREE.Group();
+      wingRPivot.position.set(0.16, 0.08, 0.0);
+      const wingR = new THREE.Mesh(wingGeo, wingMat);
+      wingR.position.set(0.27, 0, 0);
+      wingRPivot.add(wingR);
+
+      bird.add(wingLPivot, wingRPivot);
+      bird.scale.setScalar(scale);
+
+      return { group: bird, wingLPivot, wingRPivot };
+    }
+
+    const birds = [
+      // 天藍色小鳥：在高處環繞教室飛行
+      {
+        ...createBird({ bodyColor: 0x38bdf8, wingColor: 0x0284c7, scale: 1.05 }),
+        rx: 9.2, rz: 4.8, baseY: 5.4, speed: 0.55, phase: 0.0, dir: 1, bobAmp: 0.55
+      },
+      // 檸檬黃小鳥：反方向稍微低一點穿梭飛行
+      {
+        ...createBird({ bodyColor: 0xfde047, wingColor: 0xf59e0b, beakColor: 0xea580c, scale: 0.92 }),
+        rx: 7.4, rz: 5.6, baseY: 4.2, speed: 0.72, phase: 3.14, dir: -1, bobAmp: 0.7
+      }
+    ];
+    birds.forEach((b) => roomGroup.add(b.group));
+
+    // ------------------------------------------
+    // 3D 立體圓孔棋盤建模
+    // ------------------------------------------
+    function colToX(c) { return (c - (COLS - 1) / 2) * CELL_SPACING; }
+    function rowToY(r) { return ((ROWS - 1) / 2 - r) * CELL_SPACING; }
+
+    const boardGroup = new THREE.Group();
+    scene.add(boardGroup);
+
+    const boardShape = new THREE.Shape();
+    const rad = 0.35;
+    boardShape.moveTo(-hw + rad, -hh);
+    boardShape.lineTo(hw - rad, -hh);
+    boardShape.quadraticCurveTo(hw, -hh, hw, -hh + rad);
+    boardShape.lineTo(hw, hh - rad);
+    boardShape.quadraticCurveTo(hw, hh, hw - rad, hh);
+    boardShape.lineTo(-hw + rad, hh);
+    boardShape.quadraticCurveTo(-hw, hh, -hw, hh - rad);
+    boardShape.lineTo(-hw, -hh + rad);
+    boardShape.quadraticCurveTo(-hw, -hh, -hw + rad, -hh);
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const hole = new THREE.Path();
+        hole.absarc(colToX(c), rowToY(r), 0.45, 0, Math.PI * 2, true);
+        boardShape.holes.push(hole);
+      }
+    }
+
+    const boardGeo = new THREE.ExtrudeGeometry(boardShape, {
+      depth: BOARD_D,
+      bevelEnabled: true,
+      bevelThickness: 0.08,
+      bevelSize: 0.06,
+      bevelSegments: 4,
+      curveSegments: 24,
+    });
+    boardGeo.translate(0, 0, -BOARD_D / 2);
+
+    const boardMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1d4ed8,
+      roughness: 0.25,
+      metalness: 0.12,
+      clearcoat: 0.7,
+      clearcoatRoughness: 0.15,
+    });
+    const boardMesh = new THREE.Mesh(boardGeo, boardMat);
+    boardMesh.castShadow = true;
+    boardMesh.receiveShadow = true;
+    boardGroup.add(boardMesh);
+
+    const baseGeo = new THREE.BoxGeometry(BOARD_W + 1.2, 0.38, 2.2);
+    const baseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.5 });
+    const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+    baseMesh.position.set(0, -hh - 0.25, 0);
+    baseMesh.castShadow = true;
+    baseMesh.receiveShadow = true;
+    boardGroup.add(baseMesh);
+
+    const hitMeshes = [];
+    const hitGeo = new THREE.BoxGeometry(CELL_SPACING * 0.96, BOARD_H + 1.4, BOARD_D + 0.5);
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+    for (let c = 0; c < COLS; c++) {
+      const hm = new THREE.Mesh(hitGeo, hitMat);
+      hm.position.set(colToX(c), 0.3, 0);
+      hm.userData.col = c;
+      boardGroup.add(hm);
+      hitMeshes.push(hm);
+    }
+
+    const discGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.34, 32);
+    discGeo.rotateX(Math.PI / 2);
+
+    const p1Mat = new THREE.MeshPhysicalMaterial({
+      color: 0xef4444, roughness: 0.2, metalness: 0.1, clearcoat: 0.85,
+    });
+    const p2Mat = new THREE.MeshPhysicalMaterial({
+      color: 0xfacc15, roughness: 0.2, metalness: 0.1, clearcoat: 0.85,
+    });
+
+    const ghostDisc = new THREE.Mesh(discGeo, p1Mat.clone());
+    ghostDisc.material.transparent = true;
+    ghostDisc.material.opacity = 0.55;
+    ghostDisc.visible = false;
+    boardGroup.add(ghostDisc);
+
+    let pieceMeshes = [];
+    let droppingAnims = [];
+    let particles = [];
+
+    function clearPiecesAndParticles() {
+      for (const pm of pieceMeshes) boardGroup.remove(pm.mesh);
+      for (const pt of particles) scene.remove(pt.mesh);
+      pieceMeshes = [];
+      droppingAnims = [];
+      particles = [];
+    }
+
+    function spawnPiece3D(row, col, p) {
+      const mat = (p === 1 ? p1Mat : p2Mat).clone();
+      const mesh = new THREE.Mesh(discGeo, mat);
+      const startY = hh + 1.8;
+      const targetY = rowToY(row);
+      mesh.position.set(colToX(col), startY, 0);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      boardGroup.add(mesh);
+
+      pieceMeshes.push({ mesh, row, col, player: p });
+      droppingAnims.push({ mesh, targetY, vy: 0 });
+    }
+
+    function spawnVictoryConfetti(winnerPlayer) {
+      const colors = winnerPlayer === 1
+        ? [0xef4444, 0xf87171, 0xfca5a5, 0xffffff]
+        : [0xfacc15, 0xfef08a, 0xf59e0b, 0xffffff];
+      const pGeo = new THREE.BoxGeometry(0.16, 0.16, 0.04);
+      for (let i = 0; i < 65; i++) {
+        const pMat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length] });
+        const m = new THREE.Mesh(pGeo, pMat);
+        m.position.set((Math.random() - 0.5) * 4, hh + 0.5, (Math.random() - 0.5) * 2);
+        scene.add(m);
+        particles.push({
+          mesh: m,
+          vx: (Math.random() - 0.5) * 0.14,
+          vy: 0.12 + Math.random() * 0.16,
+          vz: (Math.random() - 0.5) * 0.14,
+          rx: Math.random() * 0.15,
+          ry: Math.random() * 0.15,
+        });
+      }
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+    let hoveredCol = -1;
+
+    function updatePointer(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    renderer.domElement.addEventListener("pointermove", (e) => {
+      updatePointer(e);
+      if (!gameStarted || gameOver || aiThinking || player !== humanPlayer) {
+        ghostDisc.visible = false;
+        hoveredCol = -1;
+        return;
+      }
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(hitMeshes);
+      if (hits.length > 0) {
+        const col = hits[0].object.userData.col;
+        if (getLegalActions().includes(col)) {
+          hoveredCol = col;
+          ghostDisc.visible = true;
+          ghostDisc.position.set(colToX(col), hh + 1.0, 0);
+          ghostDisc.material.color.setHex(humanPlayer === 1 ? 0xef4444 : 0xfacc15);
+          return;
+        }
+      }
+      ghostDisc.visible = false;
+      hoveredCol = -1;
+    });
+
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener("pointerup", (e) => {
+      const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      if (dist > 6) return;
+
+      updatePointer(e);
+      raycaster.setFromCamera(pointer, camera);
+      const catHits = raycaster.intersectObjects(catHitMeshes);
+      if (catHits.length > 0) {
+        const info = catHits[0].object.userData;
+        playCatMeow(info.pitch || 1.0);
+        addLog(`🐱 你摸了「${info.name}」，牠開心地喵了一聲！`);
+        return;
+      }
+
+      if (hoveredCol !== -1) onHumanMove(hoveredCol);
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+    document.getElementById("resetCamBtn").addEventListener("click", () => {
+      playClickTick();
+      camera.position.set(2.8, 3.2, 14.8);
+      controls.target.set(0, 0.2, 0);
+      controls.update();
+    });
+
+    // ==========================================
+    // 3. 動畫主迴圈（4 隻小貓、2 隻小鳥、掛鐘、棋子）
+    // ==========================================
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      minHand.rotation.z = -t * 0.15;
+      hourHand.rotation.z = -t * 0.0125;
+
+      // 兩隻小鳥在室內飛翔並拍動翅膀
+      for (const b of birds) {
+        const ang = (t * b.speed + b.phase) * b.dir;
+        const x = Math.cos(ang) * b.rx;
+        const z = Math.sin(ang) * b.rz - 2.2;
+        const y = b.baseY + Math.sin(t * 2.2 + b.phase) * b.bobAmp;
+        b.group.position.set(x, y, z);
+
+        // 切線方向朝向飛行前方
+        const vx = -Math.sin(ang) * b.rx * b.dir;
+        const vz = Math.cos(ang) * b.rz * b.dir;
+        b.group.rotation.y = Math.atan2(vx, vz);
+        b.group.rotation.z = -0.18 * b.dir; // 轉彎時微微側傾
+
+        const flap = Math.sin(t * 18.0 + b.phase) * 0.68;
+        b.wingLPivot.rotation.z = flap;
+        b.wingRPivot.rotation.z = -flap;
+      }
+
+      // 4 隻小貓獨立狀態機
+      for (const c of cats) {
+        c.timer -= dt;
+        const ct = t + c.phase;
+        if (c.state === "walk") {
+          const target = c.waypoints[c.targetIdx];
+          const pos = c.group.position;
+          const dir = new THREE.Vector3().subVectors(target, pos);
+          const dist = dir.length();
+          if (dist < 0.14) {
+            c.state = "rest";
+            c.timer = 2.8 + Math.random() * 3.5;
+            c.targetIdx = (c.targetIdx + 1) % c.waypoints.length;
+          } else {
+            dir.normalize();
+            pos.addScaledVector(dir, c.speed * dt);
+            const targetAngle = Math.atan2(dir.x, dir.z);
+            let diff = targetAngle - c.group.rotation.y;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            c.group.rotation.y += diff * 0.12;
+
+            const walkCycle = ct * 8.5;
+            c.legs[0].rotation.x = Math.sin(walkCycle) * 0.45;
+            c.legs[3].rotation.x = Math.sin(walkCycle) * 0.45;
+            c.legs[1].rotation.x = -Math.sin(walkCycle) * 0.45;
+            c.legs[2].rotation.x = -Math.sin(walkCycle) * 0.45;
+            c.body.position.y = 0.48 + Math.abs(Math.sin(walkCycle)) * 0.04;
+            c.head.position.y = 0.74;
+            c.head.rotation.z = Math.sin(ct * 2.5) * 0.06;
+            c.tailPivot.rotation.y = Math.sin(ct * 5.0) * 0.42;
+            c.eyeL.scale.y = 1.0;
+            c.eyeR.scale.y = 1.0;
+          }
+        } else {
+          c.legs.forEach(l => l.rotation.x *= 0.85);
+          c.body.position.y += (0.34 + Math.sin(ct * 2.2) * 0.018 - c.body.position.y) * 0.1;
+          c.head.position.y += (0.58 + Math.sin(ct * 2.2) * 0.012 - c.head.position.y) * 0.1;
+          c.head.rotation.z = Math.sin(ct * 0.8) * 0.1;
+          c.tailPivot.rotation.y = Math.sin(ct * 1.8) * 0.35;
+          const blink = (Math.sin(ct * 1.4) > 0.4) ? 0.25 : 1.0;
+          c.eyeL.scale.y = blink;
+          c.eyeR.scale.y = blink;
+
+          if (c.timer <= 0) {
+            c.state = "walk";
+          }
+        }
+      }
+
+      if (ghostDisc.visible) {
+        ghostDisc.position.y = hh + 1.0 + Math.sin(t * 6) * 0.12;
+      }
+
+      for (let i = droppingAnims.length - 1; i >= 0; i--) {
+        const a = droppingAnims[i];
+        a.vy -= 0.032;
+        a.mesh.position.y += a.vy;
+        if (a.mesh.position.y <= a.targetY) {
+          a.mesh.position.y = a.targetY;
+          if (Math.abs(a.vy) > 0.12) {
+            playDropClack(Math.min(1.0, Math.abs(a.vy) * 1.8));
+            a.vy = -a.vy * 0.32;
+          } else {
+            droppingAnims.splice(i, 1);
+          }
+        }
+      }
+
+      if (winCells.length > 0) {
+        const pulse = 0.5 + 0.5 * Math.sin(t * 7);
+        for (const pm of pieceMeshes) {
+          if (winCells.some(([wr, wc]) => wr === pm.row && wc === pm.col)) {
+            pm.mesh.material.emissive.setHex(pm.player === 1 ? 0xff4444 : 0xffd700);
+            pm.mesh.material.emissiveIntensity = 0.35 + pulse * 0.65;
+            const s = 1 + pulse * 0.08;
+            pm.mesh.scale.set(s, s, 1 + pulse * 0.25);
+          }
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.vy -= 0.004;
+        p.mesh.position.x += p.vx;
+        p.mesh.position.y += p.vy;
+        p.mesh.position.z += p.vz;
+        p.mesh.rotation.x += p.rx;
+        p.mesh.rotation.y += p.ry;
+        if (p.mesh.position.y < TABLE_Y - 5) {
+          scene.remove(p.mesh);
+          particles.splice(i, 1);
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // ==========================================
+    // 4. ONNX 模型載入與 MCTS
+    // ==========================================
+    function base64ToUint8Array(b64) {
+      const binaryStr = atob(b64);
+      const len = binaryStr.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = binaryStr.charCodeAt(i);
+      return bytes;
+    }
+
+    async function loadModels() {
+      modelReady = false;
+      startBtn.disabled = true;
+      modelBadge.textContent = "載入中";
+      setStatus("正在自動載入 models.js 模型...");
+      try {
+        if (!window.MUZERO_INIT_B64 || !window.MUZERO_REC_B64) {
+          throw new Error("找不到 models.js 內的模型資料，請確認檔案位置");
+        }
+        const initBytes = base64ToUint8Array(window.MUZERO_INIT_B64);
+        const recBytes = base64ToUint8Array(window.MUZERO_REC_B64);
+        initSession = await ort.InferenceSession.create(initBytes);
+        recSession = await ort.InferenceSession.create(recBytes);
+        modelReady = true;
+        modelBadge.textContent = "已就緒";
+        startBtn.disabled = false;
+        setStatus("模型就緒！請點擊「開始對局」");
+        addLog("已成功載入 models.js 中的 ONNX 模型。請點擊「開始對局」按鈕。");
+      } catch (err) {
+        modelBadge.textContent = "失敗";
+        addLog("載入失敗: " + err.message);
+        setStatus("模型載入失敗");
+      }
+    }
+
+    function getLegalActions() {
+      const legal = [];
+      for (let c = 0; c < COLS; c++) if (board[0][c] === 0) legal.push(c);
+      return legal;
+    }
+
+    function checkWin(r, c) {
+      const p = board[r][c];
+      const dirs = [[0,1],[1,0],[1,1],[1,-1]];
+      for (const [dr, dc] of dirs) {
+        const line = [[r, c]];
+        for (const s of [1, -1]) {
+          let nr = r + dr * s, nc = c + dc * s;
+          while (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && board[nr][nc] === p) {
+            line.push([nr, nc]);
+            nr += dr * s; nc += dc * s;
+          }
+        }
+        if (line.length >= 4) return line;
+      }
+      return null;
+    }
+
+    function makeObs() {
+      const obs = new Float32Array(3 * ROWS * COLS);
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const idx = r * COLS + c;
+          if (board[r][c] === player) obs[idx] = 1.0;
+          if (board[r][c] === -player) obs[ROWS * COLS + idx] = 1.0;
+          obs[2 * ROWS * COLS + idx] = (player === 1) ? 1.0 : 0.0;
+        }
+      }
+      return new ort.Tensor("float32", obs, [1, 3, ROWS, COLS]);
+    }
+
+    function softmax(arr) {
+      const maxVal = Math.max(...arr);
+      const exps = Array.from(arr, x => Math.exp(x - maxVal));
+      const sum = exps.reduce((a, b) => a + b, 0);
+      return exps.map(x => x / sum);
+    }
+
+    function supportToScalar(logits) {
+      const probs = softmax(logits);
+      let val = 0;
+      for (let i = 0; i < probs.length; i++) val += probs[i] * (i - SUPPORT_SIZE);
+      return val;
+    }
+
+    class MCTSNode {
+      constructor(prior, player) {
+        this.prior = prior;
+        this.player = player;
+        this.visitCount = 0;
+        this.valueSum = 0;
+        this.reward = 0;
+        this.hiddenState = null;
+        this.children = new Map();
+      }
+      expanded() { return this.children.size > 0; }
+      value() { return this.visitCount === 0 ? 0 : this.valueSum / this.visitCount; }
+    }
+
+    function expandNode(node, policy, actions) {
+      let sum = 0;
+      for (const a of actions) sum += policy[a];
+      for (const a of actions) {
+        const prior = sum > 0 ? policy[a] / sum : 1 / actions.length;
+        node.children.set(a, new MCTSNode(prior, -node.player));
+      }
+    }
+
+    function selectChild(node) {
+      let bestScore = -Infinity, bestAction = -1, bestChild = null;
+      for (const [a, ch] of node.children.entries()) {
+        let pb = Math.log((node.visitCount + PB_C_BASE + 1) / PB_C_BASE) + PB_C_INIT;
+        pb *= Math.sqrt(node.visitCount) / (ch.visitCount + 1);
+        let val = 0;
+        if (ch.visitCount > 0) {
+          const sign = (ch.player === node.player) ? 1 : -1;
+          val = ch.reward + sign * DISCOUNT * ch.value();
+        }
+        const score = pb * ch.prior + val;
+        if (score > bestScore) { bestScore = score; bestAction = a; bestChild = ch; }
+      }
+      return [bestAction, bestChild];
+    }
+
+    function backpropagate(path, value) {
+      for (let i = path.length - 1; i >= 0; i--) {
+        const node = path[i];
+        node.valueSum += value;
+        node.visitCount += 1;
+        if (i > 0) {
+          const sign = (path[i - 1].player === node.player) ? 1 : -1;
+          value = node.reward + sign * DISCOUNT * value;
+        }
+      }
+    }
+
+    async function runMCTS(numSims) {
+      const legal = getLegalActions();
+      const initOut = await initSession.run({ obs: makeObs() });
+      const rootPol = softmax(initOut.policy_logits.data);
+      const root = new MCTSNode(0, player);
+      root.hiddenState = initOut.hidden_state;
+      expandNode(root, rootPol, legal);
+
+      for (let s = 0; s < numSims; s++) {
+        let node = root;
+        const path = [root];
+        let action = -1;
+        while (node.expanded()) {
+          [action, node] = selectChild(node);
+          path.push(node);
+        }
+        const parent = path[path.length - 2];
+        const actTensor = new ort.Tensor("int64", BigInt64Array.from([BigInt(action)]), [1]);
+        const recOut = await recSession.run({ hidden_state: parent.hiddenState, action: actTensor });
+        const r = supportToScalar(recOut.reward_logits.data);
+        const v = supportToScalar(recOut.value_logits.data);
+        const p = softmax(recOut.policy_logits.data);
+
+        node.hiddenState = recOut.next_hidden_state;
+        node.reward = r;
+        expandNode(node, p, [0, 1, 2, 3, 4, 5, 6]);
+        backpropagate(path, v);
+      }
+
+      let bestA = legal[0], bestVisits = -1;
+      const dist = [];
+      for (const a of legal) {
+        const vc = root.children.get(a).visitCount;
+        dist.push(`${a}:${vc}`);
+        if (vc > bestVisits) { bestVisits = vc; bestA = a; }
+      }
+      addLog(`AI 模擬分布 [${dist.join(" | ")}] -> 第 ${bestA} 欄`);
+      return bestA;
+    }
+
+    function applyMove(col) {
+      let row = -1;
+      for (let r = ROWS - 1; r >= 0; r--) {
+        if (board[r][col] === 0) { board[r][col] = player; row = r; break; }
+      }
+      if (row === -1) return false;
+
+      spawnPiece3D(row, col, player);
+
+      const win = checkWin(row, col);
+      if (win) {
+        winCells = win;
+        gameOver = true;
+        ghostDisc.visible = false;
+        spawnVictoryConfetti(player);
+        const isHumanWin = player === humanPlayer;
+        setTimeout(() => playVictoryFanfare(isHumanWin), 300);
+        const winnerName = isHumanWin ? "你獲勝了！" : "MuZero AI 獲勝！";
+        setStatus(`對局結束 — ${winnerName}`, player === 1 ? "p1" : "p2");
+        addLog(`>>> ${winnerName}`);
+        startBtn.textContent = "再戰一局";
+        updateColButtons();
+        return true;
+      }
+      if (getLegalActions().length === 0) {
+        gameOver = true;
+        ghostDisc.visible = false;
+        setTimeout(() => playDrawSound(), 300);
+        setStatus("對局結束 — 平手！");
+        addLog(">>> 平手");
+        startBtn.textContent = "再戰一局";
+        updateColButtons();
+        return true;
+      }
+      player *= -1;
+      updateColButtons();
+      return true;
+    }
+
+    async function onHumanMove(col) {
+      if (!gameStarted || !modelReady || gameOver || aiThinking || player !== humanPlayer) return;
+      if (!getLegalActions().includes(col)) return;
+      playClickTick();
+      ghostDisc.visible = false;
+      applyMove(col);
+      if (!gameOver) await triggerAIMove();
+    }
+
+    async function triggerAIMove() {
+      if (!gameStarted || gameOver || !modelReady) return;
+      aiThinking = true;
+      updateColButtons();
+      setStatus("AI 思考中 (執行 MCTS 搜尋)...", player === 1 ? "p1" : "p2");
+      await new Promise(r => setTimeout(r, 80));
+      try {
+        const col = await runMCTS(parseInt(simRange.value, 10));
+        applyMove(col);
+        if (!gameOver) {
+          setStatus(`輪到你 (${humanPlayer === 1 ? "紅棋 X" : "黃棋 O"})`, humanPlayer === 1 ? "p1" : "p2");
+        }
+      } catch (err) {
+        addLog("推論錯誤: " + err.message);
+        setStatus("推論發生錯誤");
+      } finally {
+        aiThinking = false;
+        updateColButtons();
+      }
+    }
+
+    function startGame() {
+      if (!modelReady) return;
+      playClickTick();
+      clearPiecesAndParticles();
+      board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+      player = 1;
+      humanPlayer = selectedSide;
+      gameStarted = true;
+      gameOver = false;
+      aiThinking = false;
+      winCells = [];
+      startOverlay.classList.add("hidden");
+      startBtn.textContent = "重新開始";
+      addLog("--- 開始新對局 ---");
+      updateColButtons();
+
+      if (player === humanPlayer) {
+        setStatus(`輪到你 (${humanPlayer === 1 ? "紅棋 X" : "黃棋 O"})`, humanPlayer === 1 ? "p1" : "p2");
+      } else {
+        triggerAIMove();
+      }
+    }
+
+    startBtn.addEventListener("click", startGame);
+    document.getElementById("reloadBtn").addEventListener("click", loadModels);
+
+    loadModels();
+  </script>
+</body>
+</html>
