@@ -2,29 +2,40 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MuZero Connect4 3D 人機對弈 (supercatex 教室・貓咪與小鳥版)</title>
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
   <script src="models.js"></script>
   <style>
     :root {
       --bg: #0b1120;
-      --panel: rgba(30, 41, 59, 0.88);
+      --panel: rgba(30, 41, 59, 0.92);
       --border: rgba(148, 163, 184, 0.25);
       --text: #f8fafc;
       --muted: #cbd5e1;
       --accent: #38bdf8;
       --p1: #ef4444;
       --p2: #facc15;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
     }
-    * { box-sizing: border-box; user-select: none; }
-    body {
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
       margin: 0;
+      padding: 0;
       overflow: hidden;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       background: #1e293b;
       color: var(--text);
       height: 100vh;
+      height: 100dvh;
       width: 100vw;
       display: flex;
     }
@@ -32,35 +43,43 @@
     #canvas-container {
       position: relative;
       flex: 1;
+      min-width: 0;
+      min-height: 0;
       height: 100%;
       cursor: grab;
+      touch-action: none;
     }
     #canvas-container:active { cursor: grabbing; }
-    canvas { display: block; width: 100%; height: 100%; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 
     .hud-top {
       position: absolute;
-      top: 18px;
+      top: calc(14px + var(--safe-top));
       left: 50%;
       transform: translateX(-50%);
+      max-width: calc(100% - 24px);
       background: var(--panel);
       backdrop-filter: blur(12px);
       border: 1px solid var(--border);
-      padding: 10px 22px;
+      padding: 9px 18px;
       border-radius: 999px;
-      font-size: 1rem;
+      font-size: 0.95rem;
       font-weight: 600;
       letter-spacing: 0.3px;
       box-shadow: 0 10px 28px rgba(0,0,0,0.4);
       pointer-events: none;
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       z-index: 10;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .dot {
       width: 12px;
       height: 12px;
+      flex: 0 0 12px;
       border-radius: 50%;
       display: inline-block;
       background: var(--accent);
@@ -71,17 +90,19 @@
 
     .hint-bar {
       position: absolute;
-      bottom: 18px;
-      left: 20px;
-      background: rgba(15, 23, 42, 0.72);
+      bottom: 16px;
+      left: 16px;
+      max-width: calc(100% - 32px);
+      background: rgba(15, 23, 42, 0.76);
       backdrop-filter: blur(8px);
       border: 1px solid var(--border);
-      padding: 8px 14px;
+      padding: 7px 13px;
       border-radius: 10px;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: var(--muted);
       pointer-events: none;
     }
+    .hint-mobile { display: none; }
 
     .sidebar {
       width: 320px;
@@ -89,20 +110,23 @@
       background: var(--panel);
       backdrop-filter: blur(14px);
       border-left: 1px solid var(--border);
-      padding: 20px;
+      padding: 18px calc(18px + var(--safe-right)) calc(18px + var(--safe-bottom)) 18px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
       z-index: 20;
       box-shadow: -8px 0 32px rgba(0,0,0,0.4);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
     }
     .sidebar h2 {
       margin: 0;
-      font-size: 1.15rem;
+      font-size: 1.12rem;
       color: var(--accent);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
     }
     .badge {
       font-size: 0.75rem;
@@ -112,13 +136,19 @@
       border: 1px solid var(--border);
       color: #cbd5e1;
       font-weight: 500;
+      white-space: nowrap;
     }
     label {
       display: flex;
       flex-direction: column;
       gap: 6px;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       color: var(--muted);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      height: 24px;
     }
     button {
       background: #0f172a;
@@ -126,20 +156,22 @@
       border: 1px solid #475569;
       border-radius: 9px;
       padding: 10px 12px;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       cursor: pointer;
       transition: all 0.15s ease;
+      touch-action: manipulation;
+      min-height: 40px;
     }
-    button:hover { border-color: var(--accent); }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:active:not(:disabled) { transform: scale(0.98); }
     button.primary {
       background: linear-gradient(135deg, #0284c7, #2563eb);
       border-color: #38bdf8;
       font-weight: 600;
-      font-size: 1rem;
-      padding: 12px;
+      font-size: 0.98rem;
+      padding: 11px;
       box-shadow: 0 6px 16px rgba(2, 132, 199, 0.35);
     }
-    button.primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
     button.primary:disabled {
       opacity: 0.5;
       cursor: not-allowed;
@@ -151,7 +183,6 @@
       color: #a7f3d0;
     }
 
-    /* 先後手簡單按鈕組 */
     .side-btns {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -159,8 +190,8 @@
     }
     .side-btn {
       font-weight: 600;
-      font-size: 0.9rem;
-      padding: 10px 8px;
+      font-size: 0.88rem;
+      padding: 9px 8px;
       border: 1px solid #475569;
       background: #0f172a;
       color: #cbd5e1;
@@ -193,12 +224,17 @@
       gap: 4px;
     }
     .col-btn {
-      padding: 7px 0;
-      font-size: 0.85rem;
+      padding: 8px 0;
+      min-height: 40px;
+      font-size: 0.86rem;
       font-weight: 600;
       text-align: center;
       border-radius: 7px;
       background: #0f172a;
+    }
+    .col-btn.armed {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
     }
     .col-btn:hover:not(:disabled) {
       background: #1e3a8a;
@@ -206,14 +242,16 @@
     }
     .log {
       flex: 1;
+      min-height: 92px;
       background: #070b14;
       border: 1px solid var(--border);
       border-radius: 9px;
       padding: 10px;
       font-family: ui-monospace, SFMono-Regular, monospace;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       color: #cbd5e1;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       white-space: pre-wrap;
       line-height: 1.45;
     }
@@ -225,24 +263,65 @@
       flex-direction: column;
       align-items: center;
       justify-content: flex-end;
-      padding-bottom: 72px;
+      padding-bottom: 64px;
       pointer-events: none;
       transition: opacity 0.3s ease;
     }
     .start-overlay.hidden { opacity: 0; pointer-events: none; }
     .start-pill {
-      background: rgba(2, 132, 199, 0.28);
-      border: 1px solid rgba(56, 189, 248, 0.65);
+      background: rgba(2, 132, 199, 0.32);
+      border: 1px solid rgba(56, 189, 248, 0.72);
       color: #f0f9ff;
-      padding: 10px 20px;
+      padding: 9px 18px;
       border-radius: 999px;
-      font-size: 0.92rem;
+      font-size: 0.88rem;
       backdrop-filter: blur(8px);
       animation: floatPulse 2.2s ease-in-out infinite;
     }
     @keyframes floatPulse {
       0%, 100% { transform: translateY(0); opacity: 0.88; }
       50% { transform: translateY(-6px); opacity: 1; }
+    }
+
+    /* 手機與平板直向排版 */
+    @media (max-width: 900px) {
+      body {
+        flex-direction: column;
+      }
+      #canvas-container {
+        flex: 0 0 54dvh;
+        width: 100%;
+        height: 54dvh;
+      }
+      .hud-top {
+        font-size: 0.84rem;
+        padding: 7px 14px;
+      }
+      .hint-desktop { display: none; }
+      .hint-mobile { display: inline; }
+      .hint-bar {
+        bottom: 10px;
+        left: 10px;
+        font-size: 0.72rem;
+        padding: 6px 10px;
+      }
+      .start-overlay { padding-bottom: 42px; }
+      .start-pill { font-size: 0.8rem; padding: 7px 14px; }
+      .sidebar {
+        flex: 1;
+        width: 100%;
+        height: auto;
+        min-height: 0;
+        border-left: none;
+        border-top: 1px solid var(--border);
+        box-shadow: 0 -8px 24px rgba(0,0,0,0.45);
+        padding: 12px calc(14px + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(14px + var(--safe-left));
+        gap: 9px;
+      }
+      .sidebar h2 { font-size: 1rem; }
+      button { padding: 8px 10px; min-height: 38px; font-size: 0.84rem; }
+      button.primary { padding: 9px; font-size: 0.92rem; }
+      .log { min-height: 68px; font-size: 0.72rem; }
     }
   </style>
 </head>
@@ -255,11 +334,12 @@
     </div>
 
     <div class="start-overlay" id="startOverlay">
-      <div class="start-pill">模型就緒後，點擊右側「開始對局」按鈕即可開戰</div>
+      <div class="start-pill">模型就緒後，點擊下方「開始對局」即可開戰</div>
     </div>
 
     <div class="hint-bar">
-      拖曳滑鼠：自由 3D 旋轉 ｜ 滾輪：縮放 ｜ 點擊棋盤上方欄位：落子 ｜ 點擊小貓會喵叫！
+      <span class="hint-desktop">拖曳滑鼠：自由 3D 旋轉 ｜ 滾輪：縮放 ｜ 點擊棋盤上方欄位：落子 ｜ 點擊小貓會喵叫！</span>
+      <span class="hint-mobile">單指旋轉・雙指縮放 ｜ 點欄位預覽再點一次落子（或用下方 0～6）｜ 點小貓喵叫</span>
     </div>
   </div>
 
@@ -315,6 +395,8 @@
     import * as THREE from "three";
     import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
+    const isMobileViewport = () => window.matchMedia("(max-width: 900px)").matches || ("ontouchstart" in window && window.innerWidth <= 1024);
+
     // ==========================================
     // 0. Web Audio API 音效合成引擎 (免外部音檔)
     // ==========================================
@@ -326,7 +408,7 @@
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       }
       if (audioCtx.state === "suspended") {
-        audioCtx.resume();
+        audioCtx.resume().catch(() => {});
       }
     }
 
@@ -469,15 +551,13 @@
       }
     }
 
-    // 室內環境隨機音效（小鳥啾啾與貓咪偶爾喵叫）
     let ambientSoundEnabled = true;
     let nextBirdTime = 3.5;
     let nextCatTime = 9.0;
 
-    // 瀏覽器自動播放政策：首次點擊畫面時解鎖 AudioContext
     window.addEventListener("pointerdown", () => {
       if (soundEnabled) ensureAudio();
-    }, { once: true });
+    }, { passive: true });
 
     document.getElementById("meowBtn").addEventListener("click", () => {
       playCatMeow(0.9 + Math.random() * 0.35);
@@ -495,12 +575,13 @@
 
     let board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
     let player = 1;
-    let selectedSide = 1; // 1: 玩家先手, -1: 玩家後手
+    let selectedSide = 1;
     let humanPlayer = 1;
     let gameStarted = false;
     let gameOver = false;
     let aiThinking = false;
     let winCells = [];
+    let armedTouchCol = -1;
 
     const statusText = document.getElementById("statusText");
     const turnDot = document.getElementById("turnDot");
@@ -550,6 +631,7 @@
       const legal = getLegalActions();
       for (let c = 0; c < COLS; c++) {
         colButtons[c].disabled = !gameStarted || gameOver || aiThinking || player !== humanPlayer || !legal.includes(c);
+        colButtons[c].classList.toggle("armed", armedTouchCol === c && !colButtons[c].disabled);
       }
     }
 
@@ -561,12 +643,26 @@
     scene.background = new THREE.Color(0xcbd5e1);
     scene.fog = new THREE.FogExp2(0xe2e8f0, 0.012);
 
-    const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 120);
-    camera.position.set(3.5, 4.2, 19.5);
+    const camera = new THREE.PerspectiveCamera(42, container.clientWidth / Math.max(1, container.clientHeight), 0.1, 120);
+    function applyDefaultCamera() {
+      if (isMobileViewport()) {
+        camera.position.set(2.2, 4.6, 23.8);
+      } else {
+        camera.position.set(3.5, 4.2, 19.5);
+      }
+      controls.target.set(0, 0.2, 0);
+      controls.update();
+    }
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    function applyRendererSizing() {
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileViewport() ? 1.5 : 2));
+    }
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -577,17 +673,18 @@
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.minDistance = 6.5;
-    controls.maxDistance = 30;
+    controls.maxDistance = 34;
     controls.maxPolarAngle = Math.PI / 2 + 0.08;
-    controls.target.set(0, 0.2, 0);
+    applyDefaultCamera();
+    applyRendererSizing();
 
-    // 燈光
     scene.add(new THREE.HemisphereLight(0xf8fafc, 0x927657, 0.8));
 
     const sunLight = new THREE.DirectionalLight(0xfff4d6, 1.35);
     sunLight.position.set(-14, 11, 7);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(2048, 2048);
+    const shadowRes = isMobileViewport() ? 1024 : 2048;
+    sunLight.shadow.mapSize.set(shadowRes, shadowRes);
     sunLight.shadow.camera.near = 2;
     sunLight.shadow.camera.far = 45;
     sunLight.shadow.camera.left = -18;
@@ -601,7 +698,6 @@
     fillLight.position.set(10, 8, 12);
     scene.add(fillLight);
 
-    // 棋盤尺寸常數
     const CELL_SPACING = 1.18;
     const BOARD_W = COLS * CELL_SPACING + 0.6;
     const BOARD_H = ROWS * CELL_SPACING + 0.6;
@@ -613,7 +709,6 @@
     const roomGroup = new THREE.Group();
     scene.add(roomGroup);
 
-    // --- 1. 主木質課桌 ---
     const deskMat = new THREE.MeshStandardMaterial({ color: 0xb98b5b, roughness: 0.62, metalness: 0.05 });
     const deskMesh = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.45, 7.6), deskMat);
     deskMesh.position.set(0, TABLE_Y - 0.225, 0);
@@ -629,7 +724,6 @@
       roomGroup.add(leg);
     });
 
-    // --- 2. 教室地板、牆壁與踢腳板 ---
     const floorMat = new THREE.MeshStandardMaterial({ color: 0x9b8065, roughness: 0.8 });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 38), floorMat);
     floor.rotation.x = -Math.PI / 2;
@@ -660,14 +754,12 @@
     bbBack.position.set(0, FLOOR_Y + 0.27, -12.92);
     roomGroup.add(bbBack);
 
-    // --- 3. 後牆：墨綠色黑板 (寫上 supercatex 粉筆字樣) + 時鐘 ---
     function createChalkboardTexture() {
       const cv = document.createElement("canvas");
       cv.width = 1024;
       cv.height = 384;
       const ctx = cv.getContext("2d");
 
-      // 黑板底色與輕微粉筆灰質感
       ctx.fillStyle = "#1e4635";
       ctx.fillRect(0, 0, cv.width, cv.height);
       for (let i = 0; i < 650; i++) {
@@ -675,12 +767,10 @@
         ctx.fillRect(Math.random() * cv.width, Math.random() * cv.height, 6 + Math.random() * 18, 2);
       }
 
-      // 粉筆框線裝飾
       ctx.strokeStyle = "rgba(255,255,255,0.22)";
       ctx.lineWidth = 3;
       ctx.strokeRect(26, 26, cv.width - 52, cv.height - 52);
 
-      // 主標題：supercatex
       ctx.save();
       ctx.font = "bold 124px 'Comic Sans MS', 'Chalkboard SE', system-ui, sans-serif";
       ctx.textAlign = "center";
@@ -691,7 +781,6 @@
       ctx.fillText("supercatex", cv.width / 2, cv.height / 2 - 22);
       ctx.restore();
 
-      // 副標題小粉筆塗鴉
       ctx.font = "italic 34px 'Comic Sans MS', system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = "rgba(254, 240, 138, 0.86)";
@@ -708,7 +797,6 @@
       new THREE.Mesh(new THREE.BoxGeometry(16.6, 5.8, 0.2), new THREE.MeshStandardMaterial({ color: 0x785032, roughness: 0.7 })),
       new THREE.Mesh(new THREE.BoxGeometry(15.8, 5.1, 0.24), new THREE.MeshStandardMaterial({ color: 0x1e4635, roughness: 0.88 }))
     );
-    // 黑板正面 supercatex 貼圖層
     const chalkTextPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(15.7, 5.0),
       new THREE.MeshStandardMaterial({ map: createChalkboardTexture(), roughness: 0.9 })
@@ -743,7 +831,6 @@
     clockGroup.add(clockRim, clockFace, hourHand, minHand);
     roomGroup.add(clockGroup);
 
-    // --- 4. 左牆：窗戶 + 窗簾 ---
     const windowSky = new THREE.Mesh(new THREE.PlaneGeometry(11, 6.2), new THREE.MeshBasicMaterial({ color: 0xbae6fd }));
     windowSky.rotation.y = Math.PI / 2;
     windowSky.position.set(-15.85, 3.2, -1);
@@ -763,7 +850,6 @@
       roomGroup.add(curtain);
     });
 
-    // --- 5. 右後方：木質書櫃 ---
     const shelfGroup = new THREE.Group();
     shelfGroup.position.set(12.2, FLOOR_Y + 3.2, -11.4);
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x8b5a2b, roughness: 0.75 });
@@ -784,7 +870,6 @@
     }
     roomGroup.add(shelfGroup);
 
-    // --- 6. 後方左側：軟木佈告欄 ---
     const corkBoard = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.2, 0.15), new THREE.MeshStandardMaterial({ color: 0xc2925f, roughness: 0.95 }));
     corkBoard.position.set(-11.8, 3.0, -12.82);
     roomGroup.add(corkBoard);
@@ -794,7 +879,6 @@
       roomGroup.add(note);
     });
 
-    // --- 7. 角落盆栽 ---
     const plantGroup = new THREE.Group();
     plantGroup.position.set(-12.2, FLOOR_Y, -9.8);
     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.68, 1.5, 20), new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.8 }));
@@ -812,7 +896,6 @@
     plantGroup.add(pot, stem, leaf1, leaf2, leaf3);
     roomGroup.add(plantGroup);
 
-    // --- 8. 課桌小物 ---
     const book1 = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.35, 1.7), new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.7 }));
     book1.position.set(5.8, TABLE_Y + 0.18, -1.6);
     book1.rotation.y = -0.22;
@@ -861,7 +944,6 @@
     cushion2.receiveShadow = true;
     roomGroup.add(cushion2);
 
-    // --- 9. 建立 4 隻不同毛色的小貓 ---
     const catHitMeshes = [];
 
     function createCat({ bodyColor, bellyColor, legColor, innerEarColor = 0xfda4af, scale = 1.0, pitch = 1.0, name = "小貓" }) {
@@ -929,7 +1011,7 @@
       cat.add(tailPivot);
 
       const hitBox = new THREE.Mesh(
-        new THREE.BoxGeometry(0.9, 1.1, 1.3),
+        new THREE.BoxGeometry(1.1, 1.25, 1.45),
         new THREE.MeshBasicMaterial({ visible: false })
       );
       hitBox.position.set(0, 0.55, 0.1);
@@ -996,7 +1078,6 @@
       roomGroup.add(c.group);
     });
 
-    // --- 10. 建立 2 隻在教室內自由飛翔的小鳥 ---
     function createBird({ bodyColor, wingColor, beakColor = 0xf59e0b, scale = 1.0 }) {
       const bird = new THREE.Group();
       const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.6 });
@@ -1004,36 +1085,30 @@
       const beakMat = new THREE.MeshStandardMaterial({ color: beakColor, roughness: 0.4 });
       const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
 
-      // 身體
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), bodyMat);
       body.scale.set(0.85, 0.8, 1.35);
       bird.add(body);
 
-      // 頭
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), bodyMat);
       head.position.set(0, 0.14, 0.25);
       bird.add(head);
 
-      // 嘴巴
       const beak = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 6), beakMat);
       beak.rotation.x = Math.PI / 2;
       beak.position.set(0, 0.12, 0.44);
       bird.add(beak);
 
-      // 眼睛
       const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), eyeMat);
       eyeL.position.set(-0.08, 0.18, 0.34);
       const eyeR = eyeL.clone();
       eyeR.position.x = 0.08;
       bird.add(eyeL, eyeR);
 
-      // 尾巴
       const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.32, 4), wingMat);
       tail.rotation.x = -Math.PI / 2;
       tail.position.set(0, 0.02, -0.4);
       bird.add(tail);
 
-      // 左右翅膀 (使用 Pivot 方便上下拍動)
       const wingGeo = new THREE.BoxGeometry(0.55, 0.035, 0.28);
       const wingLPivot = new THREE.Group();
       wingLPivot.position.set(-0.16, 0.08, 0.0);
@@ -1054,12 +1129,10 @@
     }
 
     const birds = [
-      // 天藍色小鳥：在高處環繞教室飛行
       {
         ...createBird({ bodyColor: 0x38bdf8, wingColor: 0x0284c7, scale: 1.05 }),
         rx: 9.2, rz: 4.8, baseY: 5.4, speed: 0.55, phase: 0.0, dir: 1, bobAmp: 0.55
       },
-      // 檸檬黃小鳥：反方向稍微低一點穿梭飛行
       {
         ...createBird({ bodyColor: 0xfde047, wingColor: 0xf59e0b, beakColor: 0xea580c, scale: 0.92 }),
         rx: 7.4, rz: 5.6, baseY: 4.2, speed: 0.72, phase: 3.14, dir: -1, bobAmp: 0.7
@@ -1067,9 +1140,6 @@
     ];
     birds.forEach((b) => roomGroup.add(b.group));
 
-    // ------------------------------------------
-    // 3D 立體圓孔棋盤建模
-    // ------------------------------------------
     function colToX(c) { return (c - (COLS - 1) / 2) * CELL_SPACING; }
     function rowToY(r) { return ((ROWS - 1) / 2 - r) * CELL_SPACING; }
 
@@ -1107,11 +1177,7 @@
     boardGeo.translate(0, 0, -BOARD_D / 2);
 
     const boardMat = new THREE.MeshPhysicalMaterial({
-      color: 0x1d4ed8,
-      roughness: 0.25,
-      metalness: 0.12,
-      clearcoat: 0.7,
-      clearcoatRoughness: 0.15,
+      color: 0x1d4ed8, roughness: 0.25, metalness: 0.12, clearcoat: 0.7, clearcoatRoughness: 0.15,
     });
     const boardMesh = new THREE.Mesh(boardGeo, boardMat);
     boardMesh.castShadow = true;
@@ -1127,11 +1193,11 @@
     boardGroup.add(baseMesh);
 
     const hitMeshes = [];
-    const hitGeo = new THREE.BoxGeometry(CELL_SPACING * 0.96, BOARD_H + 1.4, BOARD_D + 0.5);
+    const hitGeo = new THREE.BoxGeometry(CELL_SPACING * 0.98, BOARD_H + 1.8, BOARD_D + 0.9);
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
     for (let c = 0; c < COLS; c++) {
       const hm = new THREE.Mesh(hitGeo, hitMat);
-      hm.position.set(colToX(c), 0.3, 0);
+      hm.position.set(colToX(c), 0.4, 0);
       hm.userData.col = c;
       boardGroup.add(hm);
       hitMeshes.push(hm);
@@ -1140,12 +1206,8 @@
     const discGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.34, 32);
     discGeo.rotateX(Math.PI / 2);
 
-    const p1Mat = new THREE.MeshPhysicalMaterial({
-      color: 0xef4444, roughness: 0.2, metalness: 0.1, clearcoat: 0.85,
-    });
-    const p2Mat = new THREE.MeshPhysicalMaterial({
-      color: 0xfacc15, roughness: 0.2, metalness: 0.1, clearcoat: 0.85,
-    });
+    const p1Mat = new THREE.MeshPhysicalMaterial({ color: 0xef4444, roughness: 0.2, metalness: 0.1, clearcoat: 0.85 });
+    const p2Mat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, roughness: 0.2, metalness: 0.1, clearcoat: 0.85 });
 
     const ghostDisc = new THREE.Mesh(discGeo, p1Mat.clone());
     ghostDisc.material.transparent = true;
@@ -1163,6 +1225,8 @@
       pieceMeshes = [];
       droppingAnims = [];
       particles = [];
+      armedTouchCol = -1;
+      updateColButtons();
     }
 
     function spawnPiece3D(row, col, p) {
@@ -1184,7 +1248,8 @@
         ? [0xef4444, 0xf87171, 0xfca5a5, 0xffffff]
         : [0xfacc15, 0xfef08a, 0xf59e0b, 0xffffff];
       const pGeo = new THREE.BoxGeometry(0.16, 0.16, 0.04);
-      for (let i = 0; i < 65; i++) {
+      const count = isMobileViewport() ? 40 : 65;
+      for (let i = 0; i < count; i++) {
         const pMat = new THREE.MeshBasicMaterial({ color: colors[i % colors.length] });
         const m = new THREE.Mesh(pGeo, pMat);
         m.position.set((Math.random() - 0.5) * 4, hh + 0.5, (Math.random() - 0.5) * 2);
@@ -1211,7 +1276,15 @@
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     }
 
+    function showGhostForCol(col) {
+      hoveredCol = col;
+      ghostDisc.visible = true;
+      ghostDisc.position.set(colToX(col), hh + 1.0, 0);
+      ghostDisc.material.color.setHex(humanPlayer === 1 ? 0xef4444 : 0xfacc15);
+    }
+
     renderer.domElement.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "touch") return;
       updatePointer(e);
       if (!gameStarted || gameOver || aiThinking || player !== humanPlayer) {
         ghostDisc.visible = false;
@@ -1223,10 +1296,7 @@
       if (hits.length > 0) {
         const col = hits[0].object.userData.col;
         if (getLegalActions().includes(col)) {
-          hoveredCol = col;
-          ghostDisc.visible = true;
-          ghostDisc.position.set(colToX(col), hh + 1.0, 0);
-          ghostDisc.material.color.setHex(humanPlayer === 1 ? 0xef4444 : 0xfacc15);
+          showGhostForCol(col);
           return;
         }
       }
@@ -1239,8 +1309,9 @@
     });
 
     renderer.domElement.addEventListener("pointerup", (e) => {
+      const threshold = e.pointerType === "touch" ? 12 : 6;
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-      if (dist > 6) return;
+      if (dist > threshold) return;
 
       updatePointer(e);
       raycaster.setFromCamera(pointer, camera);
@@ -1252,24 +1323,39 @@
         return;
       }
 
-      if (hoveredCol !== -1) onHumanMove(hoveredCol);
+      if (!gameStarted || gameOver || aiThinking || player !== humanPlayer) return;
+      const hits = raycaster.intersectObjects(hitMeshes);
+      if (hits.length > 0) {
+        const col = hits[0].object.userData.col;
+        if (!getLegalActions().includes(col)) return;
+        if (e.pointerType === "touch") {
+          if (armedTouchCol === col) {
+            armedTouchCol = -1;
+            updateColButtons();
+            onHumanMove(col);
+          } else {
+            armedTouchCol = col;
+            showGhostForCol(col);
+            updateColButtons();
+            setStatus(`已預覽第 ${col} 欄，再點一次確認落子`, humanPlayer === 1 ? "p1" : "p2");
+          }
+          return;
+        }
+        onHumanMove(col);
+      }
     });
 
     window.addEventListener("resize", () => {
-      camera.aspect = container.clientWidth / container.clientHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
+      applyRendererSizing();
     });
 
     document.getElementById("resetCamBtn").addEventListener("click", () => {
       playClickTick();
-      camera.position.set(3.5, 4.2, 19.5);
-      controls.target.set(0, 0.2, 0);
-      controls.update();
+      applyDefaultCamera();
     });
 
     // ==========================================
-    // 3. 動畫主迴圈（4 隻小貓、2 隻小鳥、掛鐘、棋子）
+    // 3. 動畫主迴圈
     // ==========================================
     const clock = new THREE.Clock();
     function animate() {
@@ -1280,7 +1366,6 @@
       minHand.rotation.z = -t * 0.15;
       hourHand.rotation.z = -t * 0.0125;
 
-      // 兩隻小鳥在室內飛翔並拍動翅膀
       for (const b of birds) {
         const ang = (t * b.speed + b.phase) * b.dir;
         const x = Math.cos(ang) * b.rx;
@@ -1288,18 +1373,16 @@
         const y = b.baseY + Math.sin(t * 2.2 + b.phase) * b.bobAmp;
         b.group.position.set(x, y, z);
 
-        // 切線方向朝向飛行前方
         const vx = -Math.sin(ang) * b.rx * b.dir;
         const vz = Math.cos(ang) * b.rz * b.dir;
         b.group.rotation.y = Math.atan2(vx, vz);
-        b.group.rotation.z = -0.18 * b.dir; // 轉彎時微微側傾
+        b.group.rotation.z = -0.18 * b.dir;
 
         const flap = Math.sin(t * 18.0 + b.phase) * 0.68;
         b.wingLPivot.rotation.z = flap;
         b.wingRPivot.rotation.z = -flap;
       }
 
-      // 定時觸發室內環境鳥叫聲與貓叫聲（僅在 AudioContext 已啟動時播放）
       if (soundEnabled && ambientSoundEnabled && audioCtx && audioCtx.state === "running") {
         if (t >= nextBirdTime) {
           playBirdChirp(0.9 + Math.random() * 0.3);
@@ -1311,7 +1394,6 @@
         }
       }
 
-      // 4 隻小貓獨立狀態機
       for (const c of cats) {
         c.timer -= dt;
         const ct = t + c.phase;
@@ -1602,6 +1684,7 @@
         winCells = win;
         gameOver = true;
         ghostDisc.visible = false;
+        armedTouchCol = -1;
         spawnVictoryConfetti(player);
         const isHumanWin = player === humanPlayer;
         setTimeout(() => playVictoryFanfare(isHumanWin), 300);
@@ -1615,6 +1698,7 @@
       if (getLegalActions().length === 0) {
         gameOver = true;
         ghostDisc.visible = false;
+        armedTouchCol = -1;
         setTimeout(() => playDrawSound(), 300);
         setStatus("對局結束 — 平手！");
         addLog(">>> 平手");
@@ -1623,6 +1707,7 @@
         return true;
       }
       player *= -1;
+      armedTouchCol = -1;
       updateColButtons();
       return true;
     }
@@ -1632,6 +1717,7 @@
       if (!getLegalActions().includes(col)) return;
       playClickTick();
       ghostDisc.visible = false;
+      armedTouchCol = -1;
       applyMove(col);
       if (!gameOver) await triggerAIMove();
     }
@@ -1639,6 +1725,7 @@
     async function triggerAIMove() {
       if (!gameStarted || gameOver || !modelReady) return;
       aiThinking = true;
+      armedTouchCol = -1;
       updateColButtons();
       setStatus("AI 思考中 (執行 MCTS 搜尋)...", player === 1 ? "p1" : "p2");
       await new Promise(r => setTimeout(r, 80));
