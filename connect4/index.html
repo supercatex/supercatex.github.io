@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>MuZero Connect4 3D 人機對弈 (supercatex 教室・貓咪與小鳥版)</title>
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
-  <script src="models.js"></script>
   <style>
     :root {
       --bg: #0b1120;
@@ -183,6 +182,33 @@
       color: #a7f3d0;
     }
 
+    select {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid #475569;
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      touch-action: manipulation;
+      min-height: 40px;
+      width: 100%;
+      outline: none;
+    }
+    select:hover:not(:disabled),
+    select:focus:not(:disabled) {
+      border-color: var(--accent);
+    }
+    select:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    select option {
+      background: #0f172a;
+      color: var(--text);
+    }
+
     .side-btns {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -319,7 +345,7 @@
         gap: 9px;
       }
       .sidebar h2 { font-size: 1rem; }
-      button { padding: 8px 10px; min-height: 38px; font-size: 0.84rem; }
+      button, select { padding: 8px 10px; min-height: 38px; font-size: 0.84rem; }
       button.primary { padding: 9px; font-size: 0.92rem; }
       .log { min-height: 68px; font-size: 0.72rem; }
     }
@@ -330,7 +356,7 @@
   <div id="canvas-container">
     <div class="hud-top">
       <span class="dot" id="turnDot"></span>
-      <span id="statusText">正在從 models.js 載入模型...</span>
+      <span id="statusText">正在準備模型...</span>
     </div>
 
     <div class="start-overlay" id="startOverlay">
@@ -371,7 +397,7 @@
 
     <div class="row-btns">
       <button id="gatherBtn">🐾 動物大集合</button>
-      <button id="reloadBtn">重讀模型</button>
+      <select id="modelSelect" aria-label="選擇模型 ELO" title="選擇 AI 模型強度 (ELO)"></select>
     </div>
 
     <label>
@@ -379,7 +405,7 @@
       <div class="col-buttons" id="colButtons"></div>
     </label>
 
-    <div class="log" id="log">正在初始化 3D 場景與解碼模型...</div>
+    <div class="log" id="log">正在初始化 3D 場景...</div>
   </aside>
 
   <script type="importmap">
@@ -560,14 +586,21 @@
     }, { passive: true });
 
     // ==========================================
-    // 1. 遊戲與 MCTS 常數 + 先後手按鈕
+    // 1. 模型清單設定、遊戲與 MCTS 常數 + UI 按鈕
     // ==========================================
+    // 之後只要在這裡增減數值，就會自動對應選單與 models_<ELO>.js
+    const MODEL_ELOS = [1400];
+    const DEFAULT_ELO = MODEL_ELOS[0];
+
     const ROWS = 6, COLS = 7, SUPPORT_SIZE = 2, DISCOUNT = 1.0;
     const PB_C_BASE = 19652, PB_C_INIT = 1.25;
 
     let initSession = null;
     let recSession = null;
     let modelReady = false;
+    let modelLoading = false;
+    let currentModelElo = null;
+    let loadSeq = 0;
 
     let board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
     let player = 1;
@@ -582,6 +615,7 @@
     const statusText = document.getElementById("statusText");
     const turnDot = document.getElementById("turnDot");
     const modelBadge = document.getElementById("modelBadge");
+    const modelSelect = document.getElementById("modelSelect");
     const startBtn = document.getElementById("startBtn");
     const startOverlay = document.getElementById("startOverlay");
     const sideFirstBtn = document.getElementById("sideFirstBtn");
@@ -590,6 +624,24 @@
     const simVal = document.getElementById("simVal");
     const logEl = document.getElementById("log");
     const colButtonsWrap = document.getElementById("colButtons");
+
+    function initModelSelect() {
+      modelSelect.innerHTML = "";
+      for (const elo of MODEL_ELOS) {
+        const opt = document.createElement("option");
+        opt.value = String(elo);
+        opt.textContent = `ELO ${elo}`;
+        modelSelect.appendChild(opt);
+      }
+      if (MODEL_ELOS.length > 0) {
+        modelSelect.value = String(DEFAULT_ELO);
+      }
+    }
+    initModelSelect();
+
+    function updateModelSelectState() {
+      modelSelect.disabled = MODEL_ELOS.length === 0 || modelLoading || aiThinking;
+    }
 
     function setSideChoice(side) {
       selectedSide = side;
@@ -630,9 +682,10 @@
     function updateColButtons() {
       const legal = getLegalActions();
       for (let c = 0; c < COLS; c++) {
-        colButtons[c].disabled = !gameStarted || gameOver || aiThinking || player !== humanPlayer || !legal.includes(c);
+        colButtons[c].disabled = !gameStarted || !modelReady || modelLoading || gameOver || aiThinking || player !== humanPlayer || !legal.includes(c);
         colButtons[c].classList.toggle("armed", armedTouchCol === c && !colButtons[c].disabled);
       }
+      updateModelSelectState();
     }
 
     // ==========================================
@@ -1315,7 +1368,7 @@
     renderer.domElement.addEventListener("pointermove", (e) => {
       if (e.pointerType === "touch") return;
       updatePointer(e);
-      if (!gameStarted || gameOver || aiThinking || player !== humanPlayer) {
+      if (!gameStarted || !modelReady || modelLoading || gameOver || aiThinking || player !== humanPlayer) {
         ghostDisc.visible = false;
         hoveredCol = -1;
         return;
@@ -1352,7 +1405,7 @@
         return;
       }
 
-      if (!gameStarted || gameOver || aiThinking || player !== humanPlayer) return;
+      if (!gameStarted || !modelReady || modelLoading || gameOver || aiThinking || player !== humanPlayer) return;
       const hits = raycaster.intersectObjects(hitMeshes);
       if (hits.length > 0) {
         const col = hits[0].object.userData.col;
@@ -1586,7 +1639,7 @@
     animate();
 
     // ==========================================
-    // 4. ONNX 模型載入與 MCTS
+    // 4. ONNX 模型動態載入與 MCTS
     // ==========================================
     function base64ToUint8Array(b64) {
       const binaryStr = atob(b64);
@@ -1596,11 +1649,47 @@
       return bytes;
     }
 
-    async function loadModels() {
+    function loadScriptFile(src) {
+      return new Promise((resolve, reject) => {
+        const oldScript = document.getElementById("dynamic-model-script");
+        if (oldScript) oldScript.remove();
+
+        window.MUZERO_INIT_B64 = undefined;
+        window.MUZERO_REC_B64 = undefined;
+
+        const script = document.createElement("script");
+        script.id = "dynamic-model-script";
+        script.src = src;
+        script.async = true;
+        script.onload = () => resolve();
+        script.onerror = () => reject(new Error(`無法載入 ${src}，請確認檔案是否存在且檔名正確`));
+        document.head.appendChild(script);
+      });
+    }
+
+    async function releaseSessions() {
+      const oldInit = initSession;
+      const oldRec = recSession;
+      initSession = null;
+      recSession = null;
+      try { if (oldInit && typeof oldInit.release === "function") await oldInit.release(); } catch {}
+      try { if (oldRec && typeof oldRec.release === "function") await oldRec.release(); } catch {}
+    }
+
+    async function loadModels(elo = modelSelect.value) {
+      if (aiThinking || !elo) return;
+      const targetElo = String(elo);
+      const fileName = `models_${targetElo}.js`;
+      const mySeq = ++loadSeq;
+
+      modelLoading = true;
       modelReady = false;
+      currentModelElo = null;
       startBtn.disabled = true;
       modelBadge.textContent = "載入中";
-      setStatus("正在自動載入 models.js 模型...");
+      updateColButtons();
+      setStatus(`正在載入 ELO ${targetElo} (${fileName})...`);
+
       try {
         if (typeof ort === "undefined") {
           throw new Error("onnxruntime-web 尚未載入，請檢查網路連線");
@@ -1608,33 +1697,74 @@
         if (ort.env && ort.env.wasm) {
           ort.env.wasm.numThreads = 1;
         }
+
+        await releaseSessions();
+        if (mySeq !== loadSeq) return;
+
+        addLog(`正在載入 ${fileName}...`);
+        await loadScriptFile(fileName);
+        if (mySeq !== loadSeq) return;
+
         if (!window.MUZERO_INIT_B64 || !window.MUZERO_REC_B64) {
-          throw new Error("找不到 models.js 內的模型資料，請確認檔案位置");
+          throw new Error(`${fileName} 內找不到 MUZERO_INIT_B64 / MUZERO_REC_B64`);
         }
 
         addLog("正在解碼 Base64 模型資料...");
         await yieldFrame();
+        if (mySeq !== loadSeq) return;
         const initBytes = base64ToUint8Array(window.MUZERO_INIT_B64);
         const recBytes = base64ToUint8Array(window.MUZERO_REC_B64);
+        window.MUZERO_INIT_B64 = undefined;
+        window.MUZERO_REC_B64 = undefined;
 
         addLog("正在建立 Init 推論 Session...");
         await yieldFrame();
-        initSession = await ort.InferenceSession.create(initBytes);
+        if (mySeq !== loadSeq) return;
+        const newInit = await ort.InferenceSession.create(initBytes);
+        if (mySeq !== loadSeq) {
+          try { if (typeof newInit.release === "function") await newInit.release(); } catch {}
+          return;
+        }
+        initSession = newInit;
 
         addLog("正在建立 Rec 推論 Session...");
         await yieldFrame();
-        recSession = await ort.InferenceSession.create(recBytes);
+        if (mySeq !== loadSeq) return;
+        const newRec = await ort.InferenceSession.create(recBytes);
+        if (mySeq !== loadSeq) {
+          try { if (typeof newRec.release === "function") await newRec.release(); } catch {}
+          return;
+        }
+        recSession = newRec;
 
         modelReady = true;
-        modelBadge.textContent = "已就緒";
+        currentModelElo = targetElo;
+        modelBadge.textContent = `ELO ${targetElo}`;
         startBtn.disabled = false;
-        setStatus("模型就緒！請點擊「開始對局」");
-        addLog("已成功載入 models.js 中的 ONNX 模型。請點擊「開始對局」按鈕。");
+
+        if (!gameStarted || gameOver) {
+          setStatus(`ELO ${targetElo} 就緒！請點擊「開始對局」`);
+        } else if (player === humanPlayer) {
+          setStatus(`已切換至 ELO ${targetElo} — 輪到你 (${humanPlayer === 1 ? "紅棋 X" : "黃棋 O"})`, humanPlayer === 1 ? "p1" : "p2");
+        } else {
+          setStatus(`已切換至 ELO ${targetElo}，等待下一步`);
+        }
+        addLog(`已成功載入 ELO ${targetElo} (${fileName})。`);
       } catch (err) {
+        if (mySeq !== loadSeq) return;
         console.error(err);
+        await releaseSessions();
+        modelReady = false;
+        currentModelElo = null;
+        startBtn.disabled = true;
         modelBadge.textContent = "失敗";
-        addLog("載入失敗: " + err.message);
-        setStatus("模型載入失敗");
+        addLog(`載入 ${fileName} 失敗: ${err.message}`);
+        setStatus(`ELO ${targetElo} 載入失敗`);
+      } finally {
+        if (mySeq === loadSeq) {
+          modelLoading = false;
+          updateColButtons();
+        }
       }
     }
 
@@ -1775,7 +1905,7 @@
         dist.push(`${a}:${vc}`);
         if (vc > bestVisits) { bestVisits = vc; bestA = a; }
       }
-      addLog(`AI 模擬分布 [${dist.join(" | ")}] -> 第 ${bestA} 欄`);
+      addLog(`AI (ELO ${currentModelElo}) 模擬分布 [${dist.join(" | ")}] -> 第 ${bestA} 欄`);
       return bestA;
     }
 
@@ -1822,7 +1952,7 @@
     }
 
     async function onHumanMove(col) {
-      if (!gameStarted || !modelReady || gameOver || aiThinking || player !== humanPlayer) return;
+      if (!gameStarted || !modelReady || modelLoading || gameOver || aiThinking || player !== humanPlayer) return;
       if (!getLegalActions().includes(col)) return;
       playClickTick();
       ghostDisc.visible = false;
@@ -1836,7 +1966,7 @@
       aiThinking = true;
       armedTouchCol = -1;
       updateColButtons();
-      setStatus("AI 思考中 (執行 MCTS 搜尋)...", player === 1 ? "p1" : "p2");
+      setStatus(`AI (ELO ${currentModelElo}) 思考中...`, player === 1 ? "p1" : "p2");
       await new Promise(r => setTimeout(r, 80));
       try {
         const col = await runMCTS(parseInt(simRange.value, 10));
@@ -1854,7 +1984,7 @@
     }
 
     function startGame() {
-      if (!modelReady) return;
+      if (!modelReady || modelLoading) return;
       playClickTick();
       clearPiecesAndParticles();
       board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
@@ -1866,7 +1996,7 @@
       winCells = [];
       startOverlay.classList.add("hidden");
       startBtn.textContent = "重新開始";
-      addLog("--- 開始新對局 ---");
+      addLog(`--- 開始新對局 (AI: ELO ${currentModelElo}) ---`);
       updateColButtons();
 
       if (player === humanPlayer) {
@@ -1877,9 +2007,18 @@
     }
 
     startBtn.addEventListener("click", startGame);
-    document.getElementById("reloadBtn").addEventListener("click", loadModels);
+    modelSelect.addEventListener("change", () => {
+      playClickTick();
+      loadModels(modelSelect.value);
+    });
 
-    loadModels();
+    if (MODEL_ELOS.length > 0) {
+      loadModels(DEFAULT_ELO);
+    } else {
+      modelBadge.textContent = "未設定";
+      setStatus("尚未設定 MODEL_ELOS 清單");
+      updateModelSelectState();
+    }
   </script>
 </body>
 </html>
