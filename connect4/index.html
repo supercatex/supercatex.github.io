@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Connect4 3D 人機對弈 (supercatex 教室・貓咪與小鳥版)</title>
+  <title>Connect4 3D 人機對弈 (KindaGarten 教室・貓咪與小鳥版)</title>
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
   <style>
     :root {
@@ -214,6 +214,9 @@
       grid-template-columns: 1fr 1fr;
       gap: 8px;
     }
+    .side-btn-full {
+      grid-column: 1 / -1;
+    }
     .side-btn {
       font-weight: 600;
       font-size: 0.88rem;
@@ -225,6 +228,12 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
+    }
+    .side-btn.active-rand {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: #38bdf8;
+      color: #e0f2fe;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.28);
     }
     .side-btn.active-p1 {
       background: rgba(239, 68, 68, 0.22);
@@ -371,16 +380,22 @@
 
   <aside class="sidebar">
     <h2>
-      Connect4 3D
+      MuZero Connect4 3D
       <span class="badge" id="modelBadge">載入中</span>
     </h2>
 
     <label>
       玩家執棋順序
       <div class="side-btns">
-        <button id="sideFirstBtn" class="side-btn active-p1">🔴 先手 (紅棋)</button>
+        <button id="sideRandomBtn" class="side-btn side-btn-full active-rand">🎲 隨機 (紅或黃)</button>
+        <button id="sideFirstBtn" class="side-btn">🔴 先手 (紅棋)</button>
         <button id="sideSecondBtn" class="side-btn">🟡 後手 (黃棋)</button>
       </div>
+    </label>
+	
+	<label>
+      快速落子欄位 (0～6)
+      <div class="col-buttons" id="colButtons"></div>
     </label>
 
     <label>
@@ -399,11 +414,6 @@
       <button id="gatherBtn">🐾 動物大集合</button>
       <select id="modelSelect" aria-label="選擇模型 ELO" title="選擇 AI 模型強度 (ELO)"></select>
     </div>
-
-    <label>
-      快速落子欄位 (0～6)
-      <div class="col-buttons" id="colButtons"></div>
-    </label>
 
     <div class="log" id="log">正在初始化 3D 場景...</div>
   </aside>
@@ -590,7 +600,11 @@
     // ==========================================
     // 之後只要在這裡增減數值，就會自動對應選單與 models_<ELO>.js
     const MODEL_ELOS = [1200, 1400];
-    const DEFAULT_ELO = MODEL_ELOS[0];
+    // 在這裡直接設定預設選取的模型 ELO（例如 1000、1300）
+    const DEFAULT_ELO = 1400;
+
+    const hasDefaultElo = MODEL_ELOS.some((e) => String(e) === String(DEFAULT_ELO));
+    const INITIAL_ELO = hasDefaultElo ? DEFAULT_ELO : MODEL_ELOS[0];
 
     const ROWS = 6, COLS = 7, SUPPORT_SIZE = 2, DISCOUNT = 1.0;
     const PB_C_BASE = 19652, PB_C_INIT = 1.25;
@@ -604,7 +618,7 @@
 
     let board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
     let player = 1;
-    let selectedSide = 1;
+    let selectedSide = 0; // 0: 隨機, 1: 先手 (紅棋), -1: 後手 (黃棋)
     let humanPlayer = 1;
     let gameStarted = false;
     let gameOver = false;
@@ -618,6 +632,7 @@
     const modelSelect = document.getElementById("modelSelect");
     const startBtn = document.getElementById("startBtn");
     const startOverlay = document.getElementById("startOverlay");
+    const sideRandomBtn = document.getElementById("sideRandomBtn");
     const sideFirstBtn = document.getElementById("sideFirstBtn");
     const sideSecondBtn = document.getElementById("sideSecondBtn");
     const simRange = document.getElementById("simRange");
@@ -634,7 +649,7 @@
         modelSelect.appendChild(opt);
       }
       if (MODEL_ELOS.length > 0) {
-        modelSelect.value = String(DEFAULT_ELO);
+        modelSelect.value = String(INITIAL_ELO);
       }
     }
     initModelSelect();
@@ -645,10 +660,12 @@
 
     function setSideChoice(side) {
       selectedSide = side;
+      sideRandomBtn.className = "side-btn side-btn-full" + (side === 0 ? " active-rand" : "");
       sideFirstBtn.className = "side-btn" + (side === 1 ? " active-p1" : "");
       sideSecondBtn.className = "side-btn" + (side === -1 ? " active-p2" : "");
       playClickTick();
     }
+    sideRandomBtn.addEventListener("click", () => setSideChoice(0));
     sideFirstBtn.addEventListener("click", () => setSideChoice(1));
     sideSecondBtn.addEventListener("click", () => setSideChoice(-1));
 
@@ -837,7 +854,7 @@
       ctx.font = "italic 34px 'Comic Sans MS', system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = "rgba(254, 240, 138, 0.86)";
-      ctx.fillText("supercatex Connect 4  •  Cat Classroom", cv.width / 2, cv.height / 2 + 78);
+      ctx.fillText("Connect4 3D • supercatex Classroom", cv.width / 2, cv.height / 2 + 78);
 
       const tex = new THREE.CanvasTexture(cv);
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -1989,19 +2006,28 @@
       clearPiecesAndParticles();
       board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
       player = 1;
-      humanPlayer = selectedSide;
+      humanPlayer = selectedSide === 0 ? (Math.random() < 0.5 ? 1 : -1) : selectedSide;
       gameStarted = true;
       gameOver = false;
       aiThinking = false;
       winCells = [];
       startOverlay.classList.add("hidden");
       startBtn.textContent = "重新開始";
-      addLog(`--- 開始新對局 (AI: ELO ${currentModelElo}) ---`);
+
+      const sideLabel = humanPlayer === 1 ? "先手 (紅棋 X)" : "後手 (黃棋 O)";
+      const modeLabel = selectedSide === 0 ? `隨機 → 你執${sideLabel}` : `你執${sideLabel}`;
+      addLog(`--- 開始新對局 (AI: ELO ${currentModelElo}｜${modeLabel}) ---`);
       updateColButtons();
 
       if (player === humanPlayer) {
-        setStatus(`輪到你 (${humanPlayer === 1 ? "紅棋 X" : "黃棋 O"})`, humanPlayer === 1 ? "p1" : "p2");
+        setStatus(
+          selectedSide === 0 ? `隨機：你先手 (紅棋 X)，輪到你` : `輪到你 (紅棋 X)`,
+          "p1"
+        );
       } else {
+        if (selectedSide === 0) {
+          addLog("🎲 隨機分配：AI 先手 (紅棋 X)，你執後手 (黃棋 O)");
+        }
         triggerAIMove();
       }
     }
@@ -2013,7 +2039,10 @@
     });
 
     if (MODEL_ELOS.length > 0) {
-      loadModels(DEFAULT_ELO);
+      if (!hasDefaultElo) {
+        addLog(`⚠️ 預設 ELO ${DEFAULT_ELO} 不在 MODEL_ELOS 清單內，已改為載入 ${INITIAL_ELO}`);
+      }
+      loadModels(INITIAL_ELO);
     } else {
       modelBadge.textContent = "未設定";
       setStatus("尚未設定 MODEL_ELOS 清單");
