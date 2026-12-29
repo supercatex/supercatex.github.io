@@ -370,7 +370,7 @@
     </div>
 
     <div class="row-btns">
-      <button id="meowBtn">🐱 摸摸小貓</button>
+      <button id="gatherBtn">🐾 動物大集合</button>
       <button id="reloadBtn">重讀模型</button>
     </div>
 
@@ -379,7 +379,7 @@
       <div class="col-buttons" id="colButtons"></div>
     </label>
 
-    <div class="log" id="log">正在解碼 models.js 中的 ONNX 模型...</div>
+    <div class="log" id="log">正在初始化 3D 場景與解碼模型...</div>
   </aside>
 
   <script type="importmap">
@@ -559,10 +559,6 @@
       if (soundEnabled) ensureAudio();
     }, { passive: true });
 
-    document.getElementById("meowBtn").addEventListener("click", () => {
-      playCatMeow(0.9 + Math.random() * 0.35);
-    });
-
     // ==========================================
     // 1. 遊戲與 MCTS 常數 + 先後手按鈕
     // ==========================================
@@ -614,6 +610,10 @@
     function setStatus(msg, dotClass = "") {
       statusText.textContent = msg;
       turnDot.className = "dot " + dotClass;
+    }
+
+    function yieldFrame() {
+      return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
     }
 
     const colButtons = [];
@@ -1036,6 +1036,7 @@
           new THREE.Vector3(5.2, TABLE_Y, -2.5),
           new THREE.Vector3(-4.5, TABLE_Y, -2.6),
         ],
+        gatherPos: new THREE.Vector3(-2.1, TABLE_Y, 2.05),
         targetIdx: 1, state: "rest", timer: 3.2, speed: 1.6, phase: 0.0
       },
       {
@@ -1047,6 +1048,7 @@
           new THREE.Vector3(2.2, TABLE_Y, 2.7),
           new THREE.Vector3(6.8, TABLE_Y, 2.6),
         ],
+        gatherPos: new THREE.Vector3(2.1, TABLE_Y, 2.05),
         targetIdx: 0, state: "rest", timer: 1.8, speed: 1.45, phase: 1.7
       },
       {
@@ -1058,6 +1060,7 @@
           new THREE.Vector3(8.5, FLOOR_Y, 2.5),
           new THREE.Vector3(-8.5, FLOOR_Y, 3.0),
         ],
+        gatherPos: new THREE.Vector3(-4.1, TABLE_Y, 1.85),
         targetIdx: 1, state: "walk", timer: 4.5, speed: 2.1, phase: 3.1
       },
       {
@@ -1069,6 +1072,7 @@
           new THREE.Vector3(-9.8, FLOOR_Y, -7.5),
           new THREE.Vector3(0.0, FLOOR_Y, -5.5),
         ],
+        gatherPos: new THREE.Vector3(4.1, TABLE_Y, 1.85),
         targetIdx: 2, state: "walk", timer: 2.5, speed: 1.9, phase: 4.6
       }
     ];
@@ -1131,14 +1135,39 @@
     const birds = [
       {
         ...createBird({ bodyColor: 0x38bdf8, wingColor: 0x0284c7, scale: 1.05 }),
-        rx: 9.2, rz: 4.8, baseY: 5.4, speed: 0.55, phase: 0.0, dir: 1, bobAmp: 0.55
+        rx: 9.2, rz: 4.8, baseY: 5.4, speed: 0.55, phase: 0.0, dir: 1, bobAmp: 0.55,
+        gatherRx: 3.1, gatherRz: 2.0, gatherY: 5.2
       },
       {
         ...createBird({ bodyColor: 0xfde047, wingColor: 0xf59e0b, beakColor: 0xea580c, scale: 0.92 }),
-        rx: 7.4, rz: 5.6, baseY: 4.2, speed: 0.72, phase: 3.14, dir: -1, bobAmp: 0.7
+        rx: 7.4, rz: 5.6, baseY: 4.2, speed: 0.72, phase: 3.14, dir: -1, bobAmp: 0.7,
+        gatherRx: 2.4, gatherRz: 1.7, gatherY: 4.6
       }
     ];
     birds.forEach((b) => roomGroup.add(b.group));
+
+    // ==========================================
+    // 動物大集合狀態控制
+    // ==========================================
+    let gatheringActive = false;
+    let gatheringTimer = 0;
+    let gatherBlend = 0;
+    const GATHER_DURATION = 6.5;
+
+    const gatherBtn = document.getElementById("gatherBtn");
+    gatherBtn.addEventListener("click", () => {
+      ensureAudio();
+      gatheringActive = true;
+      gatheringTimer = GATHER_DURATION;
+      cats.forEach((c) => {
+        c.state = "gather";
+        c.timer = GATHER_DURATION;
+      });
+      playCatMeow(0.95);
+      setTimeout(() => playCatMeow(1.2), 180);
+      setTimeout(() => playBirdChirp(1.05), 360);
+      addLog("🐾 動物大集合！小貓與小鳥都來到棋盤旁邊啦～");
+    });
 
     function colToX(c) { return (c - (COLS - 1) / 2) * CELL_SPACING; }
     function rowToY(r) { return ((ROWS - 1) / 2 - r) * CELL_SPACING; }
@@ -1366,19 +1395,35 @@
       minHand.rotation.z = -t * 0.15;
       hourHand.rotation.z = -t * 0.0125;
 
+      if (gatheringActive) {
+        gatheringTimer -= dt;
+        if (gatheringTimer <= 0) {
+          gatheringActive = false;
+          cats.forEach((c) => {
+            c.state = "walk";
+            c.timer = 2.0 + Math.random() * 2.5;
+          });
+          addLog("🐾 動物們滿足地各自散去囉～");
+        }
+      }
+      gatherBlend += ((gatheringActive ? 1 : 0) - gatherBlend) * Math.min(1, dt * 2.4);
+
       for (const b of birds) {
-        const ang = (t * b.speed + b.phase) * b.dir;
-        const x = Math.cos(ang) * b.rx;
-        const z = Math.sin(ang) * b.rz - 2.2;
-        const y = b.baseY + Math.sin(t * 2.2 + b.phase) * b.bobAmp;
+        const rx = THREE.MathUtils.lerp(b.rx, b.gatherRx, gatherBlend);
+        const rz = THREE.MathUtils.lerp(b.rz, b.gatherRz, gatherBlend);
+        const baseY = THREE.MathUtils.lerp(b.baseY, b.gatherY, gatherBlend);
+        const ang = (t * (b.speed + gatherBlend * 0.35) + b.phase) * b.dir;
+        const x = Math.cos(ang) * rx;
+        const z = Math.sin(ang) * rz + THREE.MathUtils.lerp(-2.2, 0.4, gatherBlend);
+        const y = baseY + Math.sin(t * 2.2 + b.phase) * b.bobAmp;
         b.group.position.set(x, y, z);
 
-        const vx = -Math.sin(ang) * b.rx * b.dir;
-        const vz = Math.cos(ang) * b.rz * b.dir;
+        const vx = -Math.sin(ang) * rx * b.dir;
+        const vz = Math.cos(ang) * rz * b.dir;
         b.group.rotation.y = Math.atan2(vx, vz);
         b.group.rotation.z = -0.18 * b.dir;
 
-        const flap = Math.sin(t * 18.0 + b.phase) * 0.68;
+        const flap = Math.sin(t * (18.0 + gatherBlend * 6.0) + b.phase) * 0.68;
         b.wingLPivot.rotation.z = flap;
         b.wingRPivot.rotation.z = -flap;
       }
@@ -1395,8 +1440,55 @@
       }
 
       for (const c of cats) {
-        c.timer -= dt;
         const ct = t + c.phase;
+        if (c.state === "gather") {
+          const target = c.gatherPos;
+          const pos = c.group.position;
+          const dx = target.x - pos.x;
+          const dz = target.z - pos.z;
+          const distXZ = Math.hypot(dx, dz);
+          if (distXZ > 0.16) {
+            const step = Math.min(distXZ, c.speed * 2.0 * dt);
+            pos.x += (dx / distXZ) * step;
+            pos.z += (dz / distXZ) * step;
+            pos.y += (target.y - pos.y) * Math.min(1, dt * 4.5);
+
+            const targetAngle = Math.atan2(dx, dz);
+            let diff = targetAngle - c.group.rotation.y;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            c.group.rotation.y += diff * 0.18;
+
+            const runCycle = ct * 12.0;
+            c.legs[0].rotation.x = Math.sin(runCycle) * 0.55;
+            c.legs[3].rotation.x = Math.sin(runCycle) * 0.55;
+            c.legs[1].rotation.x = -Math.sin(runCycle) * 0.55;
+            c.legs[2].rotation.x = -Math.sin(runCycle) * 0.55;
+            c.body.position.y = 0.48 + Math.abs(Math.sin(runCycle)) * 0.06;
+            c.head.position.y = 0.74;
+            c.tailPivot.rotation.y = Math.sin(ct * 8.0) * 0.5;
+            c.eyeL.scale.y = 1.0;
+            c.eyeR.scale.y = 1.0;
+          } else {
+            pos.y += (target.y - pos.y) * Math.min(1, dt * 6.0);
+            const lookAngle = Math.atan2(0 - pos.x, 5.0 - pos.z);
+            let diff = lookAngle - c.group.rotation.y;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            c.group.rotation.y += diff * 0.12;
+
+            c.legs.forEach(l => l.rotation.x *= 0.8);
+            c.body.position.y += (0.44 + Math.abs(Math.sin(ct * 4.2)) * 0.08 - c.body.position.y) * 0.25;
+            c.head.position.y += (0.72 + Math.abs(Math.sin(ct * 4.2)) * 0.05 - c.head.position.y) * 0.25;
+            c.head.rotation.z = Math.sin(ct * 3.0) * 0.14;
+            c.tailPivot.rotation.y = Math.sin(ct * 7.5) * 0.55;
+            c.eyeL.scale.y = 1.0;
+            c.eyeR.scale.y = 1.0;
+          }
+          continue;
+        }
+
+        c.timer -= dt;
         if (c.state === "walk") {
           const target = c.waypoints[c.targetIdx];
           const pos = c.group.position;
@@ -1510,19 +1602,36 @@
       modelBadge.textContent = "載入中";
       setStatus("正在自動載入 models.js 模型...");
       try {
+        if (typeof ort === "undefined") {
+          throw new Error("onnxruntime-web 尚未載入，請檢查網路連線");
+        }
+        if (ort.env && ort.env.wasm) {
+          ort.env.wasm.numThreads = 1;
+        }
         if (!window.MUZERO_INIT_B64 || !window.MUZERO_REC_B64) {
           throw new Error("找不到 models.js 內的模型資料，請確認檔案位置");
         }
+
+        addLog("正在解碼 Base64 模型資料...");
+        await yieldFrame();
         const initBytes = base64ToUint8Array(window.MUZERO_INIT_B64);
         const recBytes = base64ToUint8Array(window.MUZERO_REC_B64);
+
+        addLog("正在建立 Init 推論 Session...");
+        await yieldFrame();
         initSession = await ort.InferenceSession.create(initBytes);
+
+        addLog("正在建立 Rec 推論 Session...");
+        await yieldFrame();
         recSession = await ort.InferenceSession.create(recBytes);
+
         modelReady = true;
         modelBadge.textContent = "已就緒";
         startBtn.disabled = false;
         setStatus("模型就緒！請點擊「開始對局」");
         addLog("已成功載入 models.js 中的 ONNX 模型。請點擊「開始對局」按鈕。");
       } catch (err) {
+        console.error(err);
         modelBadge.textContent = "失敗";
         addLog("載入失敗: " + err.message);
         setStatus("模型載入失敗");
