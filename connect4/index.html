@@ -398,13 +398,13 @@
       <div class="col-buttons" id="colButtons"></div>
     </label>
 
+	<button class="primary" id="startBtn" disabled>開始對局</button>
+
     <label>
       AI MCTS 模擬次數：<span class="badge" id="simVal">80</span>
       <input type="range" id="simRange" min="10" max="200" step="10" value="80" />
     </label>
-
-    <button class="primary" id="startBtn" disabled>開始對局</button>
-
+	
     <div class="row-btns">
       <button id="soundToggleBtn" class="toggle-on">🔊 音效：開</button>
       <button id="resetCamBtn">重置視角</button>
@@ -599,9 +599,9 @@
     // 1. 模型清單設定、遊戲與 MCTS 常數 + UI 按鈕
     // ==========================================
     // 之後只要在這裡增減數值，就會自動對應選單與 models_<ELO>.js
-    const MODEL_ELOS = [1000, 1200, 1400, 1600];
+    const MODEL_ELOS = [1000, 1200, 1400, 1600, 1800];
     // 在這裡直接設定預設選取的模型 ELO（例如 1000、1300）
-    const DEFAULT_ELO = 1600;
+    const DEFAULT_ELO = 1800;
 
     const hasDefaultElo = MODEL_ELOS.some((e) => String(e) === String(DEFAULT_ELO));
     const INITIAL_ELO = hasDefaultElo ? DEFAULT_ELO : MODEL_ELOS[0];
