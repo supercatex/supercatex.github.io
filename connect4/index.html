@@ -163,6 +163,7 @@
     }
     button:hover:not(:disabled) { border-color: var(--accent); }
     button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.primary {
       background: linear-gradient(135deg, #0284c7, #2563eb);
       border-color: #38bdf8;
@@ -275,6 +276,47 @@
       background: #1e3a8a;
       border-color: #38bdf8;
     }
+
+    /* 覆盤控制區 */
+    .replay-box {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .replay-box.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.2);
+    }
+    .replay-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .replay-controls {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+    .replay-controls button {
+      padding: 6px 0;
+      min-height: 36px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border-radius: 7px;
+    }
+    .replay-info {
+      font-size: 0.76rem;
+      color: #93c5fd;
+      min-height: 1.2em;
+      line-height: 1.35;
+    }
+
     .log {
       flex: 1;
       min-height: 92px;
@@ -373,7 +415,7 @@
     </div>
 
     <div class="hint-bar">
-      <span class="hint-desktop">拖曳滑鼠：自由 3D 旋轉 ｜ 滾輪：縮放 ｜ 點擊棋盤上方欄位：落子 ｜ 點擊小貓會喵叫！</span>
+      <span class="hint-desktop">拖曳滑鼠：自由 3D 旋轉 ｜ 滾輪：縮放 ｜ 點擊棋盤欄位落子 ｜ 方向鍵 ← → 可覆盤</span>
       <span class="hint-mobile">單指旋轉・雙指縮放 ｜ 點欄位預覽再點一次落子（或用下方 0～6）｜ 點小貓喵叫</span>
     </div>
   </div>
@@ -393,12 +435,30 @@
       </div>
     </label>
 	
-	<label>
+    <label>
       快速落子欄位 (0～6)
       <div class="col-buttons" id="colButtons"></div>
     </label>
 
-	<button class="primary" id="startBtn" disabled>開始對局</button>
+    <button class="primary" id="startBtn" disabled>開始對局</button>
+
+    <!-- 覆盤控制面板 -->
+    <div class="replay-box" id="replayBox">
+      <div class="replay-header">
+        <span>🔁 對局覆盤</span>
+        <span class="badge" id="replayStepBadge">0 / 0</span>
+      </div>
+      <input type="range" id="replaySlider" min="0" max="0" value="0" disabled />
+      <div class="replay-controls">
+        <button id="replayStartBtn" title="開局" disabled>|&lt;</button>
+        <button id="replayPrevBtn" title="上一步" disabled>&lt;</button>
+        <button id="replayPlayBtn" title="自動播放/暫停" disabled>▶</button>
+        <button id="replayNextBtn" title="下一步" disabled>&gt;</button>
+        <button id="replayEndBtn" title="終局" disabled>&gt;|</button>
+      </div>
+      <button id="replayToggleBtn" disabled>進入覆盤</button>
+      <div class="replay-info" id="replayInfo">尚未有落子紀錄</div>
+    </div>
 
     <label>
       AI MCTS 模擬次數：<span class="badge" id="simVal">80</span>
@@ -598,9 +658,7 @@
     // ==========================================
     // 1. 模型清單設定、遊戲與 MCTS 常數 + UI 按鈕
     // ==========================================
-    // 之後只要在這裡增減數值，就會自動對應選單與 models_<ELO>.js
     const MODEL_ELOS = ["入門", "初級", "中級", "高級", "貓貓", "ep057000"];
-    // 在這裡直接設定預設選取的模型 ELO（例如 1000、1300）
     const DEFAULT_ELO = "中級";
 
     const hasDefaultElo = MODEL_ELOS.some((e) => String(e) === String(DEFAULT_ELO));
@@ -626,6 +684,13 @@
     let winCells = [];
     let armedTouchCol = -1;
 
+    // 覆盤狀態
+    let moveHistory = []; // [{ row, col, player, isHuman, simDist, winLine }]
+    let replayMode = false;
+    let replayIndex = 0;
+    let replayTimer = null;
+    let lastSimDist = "";
+
     const statusText = document.getElementById("statusText");
     const turnDot = document.getElementById("turnDot");
     const modelBadge = document.getElementById("modelBadge");
@@ -639,6 +704,18 @@
     const simVal = document.getElementById("simVal");
     const logEl = document.getElementById("log");
     const colButtonsWrap = document.getElementById("colButtons");
+
+    // 覆盤 UI 元素
+    const replayBox = document.getElementById("replayBox");
+    const replayStepBadge = document.getElementById("replayStepBadge");
+    const replaySlider = document.getElementById("replaySlider");
+    const replayStartBtn = document.getElementById("replayStartBtn");
+    const replayPrevBtn = document.getElementById("replayPrevBtn");
+    const replayPlayBtn = document.getElementById("replayPlayBtn");
+    const replayNextBtn = document.getElementById("replayNextBtn");
+    const replayEndBtn = document.getElementById("replayEndBtn");
+    const replayToggleBtn = document.getElementById("replayToggleBtn");
+    const replayInfo = document.getElementById("replayInfo");
 
     function initModelSelect() {
       modelSelect.innerHTML = "";
@@ -699,7 +776,7 @@
     function updateColButtons() {
       const legal = getLegalActions();
       for (let c = 0; c < COLS; c++) {
-        colButtons[c].disabled = !gameStarted || !modelReady || modelLoading || gameOver || aiThinking || player !== humanPlayer || !legal.includes(c);
+        colButtons[c].disabled = replayMode || !gameStarted || !modelReady || modelLoading || gameOver || aiThinking || player !== humanPlayer || !legal.includes(c);
         colButtons[c].classList.toggle("armed", armedTouchCol === c && !colButtons[c].disabled);
       }
       updateModelSelectState();
@@ -1314,6 +1391,14 @@
     ghostDisc.visible = false;
     boardGroup.add(ghostDisc);
 
+    // 覆盤最後一手高亮環
+    const lastMoveRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.49, 0.055, 12, 32),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    lastMoveRing.visible = false;
+    boardGroup.add(lastMoveRing);
+
     let pieceMeshes = [];
     let droppingAnims = [];
     let particles = [];
@@ -1325,21 +1410,24 @@
       droppingAnims = [];
       particles = [];
       armedTouchCol = -1;
+      lastMoveRing.visible = false;
       updateColButtons();
     }
 
-    function spawnPiece3D(row, col, p) {
+    function spawnPiece3D(row, col, p, instant = false) {
       const mat = (p === 1 ? p1Mat : p2Mat).clone();
       const mesh = new THREE.Mesh(discGeo, mat);
-      const startY = hh + 1.8;
       const targetY = rowToY(row);
+      const startY = instant ? targetY : hh + 1.8;
       mesh.position.set(colToX(col), startY, 0);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       boardGroup.add(mesh);
 
       pieceMeshes.push({ mesh, row, col, player: p });
-      droppingAnims.push({ mesh, targetY, vy: 0 });
+      if (!instant) {
+        droppingAnims.push({ mesh, targetY, vy: 0 });
+      }
     }
 
     function spawnVictoryConfetti(winnerPlayer) {
@@ -1364,6 +1452,226 @@
       }
     }
 
+    // ==========================================
+    // 覆盤功能核心邏輯
+    // ==========================================
+    function stopReplayAuto() {
+      if (replayTimer) {
+        clearInterval(replayTimer);
+        replayTimer = null;
+      }
+      replayPlayBtn.textContent = "▶";
+    }
+
+    function renderBoardAtStep(step) {
+      for (const pm of pieceMeshes) boardGroup.remove(pm.mesh);
+      pieceMeshes = [];
+      droppingAnims = [];
+      winCells = [];
+
+      const clamped = Math.max(0, Math.min(moveHistory.length, step));
+      replayIndex = clamped;
+
+      for (let i = 0; i < clamped; i++) {
+        const m = moveHistory[i];
+        spawnPiece3D(m.row, m.col, m.player, true);
+      }
+
+      if (clamped > 0) {
+        const last = moveHistory[clamped - 1];
+        lastMoveRing.position.set(colToX(last.col), rowToY(last.row), 0.22);
+        lastMoveRing.material.color.setHex(last.player === 1 ? 0x38bdf8 : 0x22d3ee);
+        lastMoveRing.visible = true;
+
+        if (last.winLine && last.winLine.length >= 4) {
+          winCells = last.winLine;
+        }
+      } else {
+        lastMoveRing.visible = false;
+      }
+
+      updateReplayUI();
+    }
+
+    function updateReplayUI() {
+      const total = moveHistory.length;
+      const hasMoves = total > 0;
+      replaySlider.max = String(total);
+      replaySlider.value = String(replayMode ? replayIndex : total);
+      replaySlider.disabled = !hasMoves;
+      replayStepBadge.textContent = `${replayMode ? replayIndex : total} / ${total}`;
+
+      replayBox.classList.toggle("active", replayMode);
+      replayToggleBtn.disabled = !hasMoves || aiThinking;
+      replayToggleBtn.textContent = replayMode ? (gameOver ? "退出覆盤" : "返回對局") : "進入覆盤";
+
+      const navEnabled = hasMoves && !aiThinking;
+      const cur = replayMode ? replayIndex : total;
+      replayStartBtn.disabled = !navEnabled || cur <= 0;
+      replayPrevBtn.disabled = !navEnabled || cur <= 0;
+      replayNextBtn.disabled = !navEnabled || cur >= total;
+      replayEndBtn.disabled = !navEnabled || cur >= total;
+      replayPlayBtn.disabled = !navEnabled;
+
+      if (!hasMoves) {
+        replayInfo.textContent = "尚未有落子紀錄";
+        return;
+      }
+
+      if (replayMode) {
+        if (replayIndex === 0) {
+          replayInfo.textContent = "覆盤：開局初始空盤";
+          setStatus(`覆盤模式 — 0 / ${total}（開局）`);
+        } else {
+          const m = moveHistory[replayIndex - 1];
+          const colorName = m.player === 1 ? "紅棋" : "黃棋";
+          const actor = m.isHuman ? "玩家" : "AI";
+          const winTag = m.winLine ? "（連成四子獲勝）" : "";
+          replayInfo.textContent = `第 ${replayIndex} 手：${actor}（${colorName}）→ 第 ${m.col} 欄${winTag}${m.simDist ? `\n模擬分佈：[${m.simDist}]` : ""}`;
+          setStatus(`覆盤 ${replayIndex}/${total} — ${actor} 落第 ${m.col} 欄`, m.player === 1 ? "p1" : "p2");
+        }
+      } else {
+        replayInfo.textContent = `已記錄 ${total} 手，點擊按鈕或方向鍵即可覆盤`;
+      }
+    }
+
+    function enterReplayMode(initialStep = null) {
+      if (moveHistory.length === 0 || aiThinking) return;
+      replayMode = true;
+      ghostDisc.visible = false;
+      armedTouchCol = -1;
+      stopReplayAuto();
+      const target = initialStep !== null ? initialStep : moveHistory.length;
+      renderBoardAtStep(target);
+      updateColButtons();
+    }
+
+    function exitReplayMode() {
+      if (!replayMode) return;
+      stopReplayAuto();
+      replayMode = false;
+      renderBoardAtStep(moveHistory.length);
+      updateColButtons();
+
+      if (gameOver) {
+        const last = moveHistory[moveHistory.length - 1];
+        if (last && last.winLine) {
+          const isHumanWin = last.player === humanPlayer;
+          setStatus(`對局結束 — ${isHumanWin ? "你獲勝了！" : "MuZero AI 獲勝！"}`, last.player === 1 ? "p1" : "p2");
+        } else {
+          setStatus("對局結束 — 平手！");
+        }
+      } else if (gameStarted) {
+        if (player === humanPlayer) {
+          setStatus(`輪到你 (${humanPlayer === 1 ? "紅棋 X" : "黃棋 O"})`, humanPlayer === 1 ? "p1" : "p2");
+        } else {
+          setStatus(`等待 AI 落子`, player === 1 ? "p1" : "p2");
+        }
+      }
+    }
+
+    replayToggleBtn.addEventListener("click", () => {
+      playClickTick();
+      if (replayMode) exitReplayMode();
+      else enterReplayMode(moveHistory.length);
+    });
+
+    replaySlider.addEventListener("input", () => {
+      stopReplayAuto();
+      if (!replayMode) replayMode = true;
+      ghostDisc.visible = false;
+      renderBoardAtStep(parseInt(replaySlider.value, 10));
+      updateColButtons();
+    });
+
+    replayStartBtn.addEventListener("click", () => {
+      playClickTick();
+      stopReplayAuto();
+      if (!replayMode) replayMode = true;
+      ghostDisc.visible = false;
+      renderBoardAtStep(0);
+      updateColButtons();
+    });
+
+    replayPrevBtn.addEventListener("click", () => {
+      playClickTick();
+      stopReplayAuto();
+      const cur = replayMode ? replayIndex : moveHistory.length;
+      if (!replayMode) replayMode = true;
+      ghostDisc.visible = false;
+      renderBoardAtStep(cur - 1);
+      updateColButtons();
+    });
+
+    replayNextBtn.addEventListener("click", () => {
+      playClickTick();
+      stopReplayAuto();
+      const cur = replayMode ? replayIndex : moveHistory.length;
+      if (!replayMode) replayMode = true;
+      ghostDisc.visible = false;
+      renderBoardAtStep(cur + 1);
+      updateColButtons();
+    });
+
+    replayEndBtn.addEventListener("click", () => {
+      playClickTick();
+      stopReplayAuto();
+      if (!replayMode) replayMode = true;
+      ghostDisc.visible = false;
+      renderBoardAtStep(moveHistory.length);
+      updateColButtons();
+    });
+
+    replayPlayBtn.addEventListener("click", () => {
+      playClickTick();
+      if (replayTimer) {
+        stopReplayAuto();
+        return;
+      }
+      if (!replayMode) {
+        replayMode = true;
+        ghostDisc.visible = false;
+        renderBoardAtStep(0);
+        updateColButtons();
+      } else if (replayIndex >= moveHistory.length) {
+        renderBoardAtStep(0);
+      }
+      replayPlayBtn.textContent = "⏸";
+      replayTimer = setInterval(() => {
+        if (replayIndex >= moveHistory.length) {
+          stopReplayAuto();
+          return;
+        }
+        renderBoardAtStep(replayIndex + 1);
+        playDropClack(0.75);
+      }, 650);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
+      if (moveHistory.length === 0 || aiThinking) return;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        stopReplayAuto();
+        const cur = replayMode ? replayIndex : moveHistory.length;
+        if (!replayMode) replayMode = true;
+        ghostDisc.visible = false;
+        renderBoardAtStep(cur - 1);
+        updateColButtons();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        stopReplayAuto();
+        const cur = replayMode ? replayIndex : moveHistory.length;
+        if (!replayMode) replayMode = true;
+        ghostDisc.visible = false;
+        renderBoardAtStep(cur + 1);
+        updateColButtons();
+      }
+    });
+
+    // ==========================================
+    // 滑鼠與觸控互動
+    // ==========================================
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let pointerDownPos = { x: 0, y: 0 };
@@ -1385,7 +1693,7 @@
     renderer.domElement.addEventListener("pointermove", (e) => {
       if (e.pointerType === "touch") return;
       updatePointer(e);
-      if (!gameStarted || !modelReady || modelLoading || gameOver || aiThinking || player !== humanPlayer) {
+      if (replayMode || !gameStarted || !modelReady || modelLoading || gameOver || aiThinking || player !== humanPlayer) {
         ghostDisc.visible = false;
         hoveredCol = -1;
         return;
@@ -1422,7 +1730,7 @@
         return;
       }
 
-      if (!gameStarted || !modelReady || modelLoading || gameOver || aiThinking || player !== humanPlayer) return;
+      if (replayMode || !gameStarted || !modelReady || modelLoading || gameOver || aiThinking || player !== humanPlayer) return;
       const hits = raycaster.intersectObjects(hitMeshes);
       if (hits.length > 0) {
         const col = hits[0].object.userData.col;
@@ -1607,6 +1915,11 @@
 
       if (ghostDisc.visible) {
         ghostDisc.position.y = hh + 1.0 + Math.sin(t * 6) * 0.12;
+      }
+
+      if (lastMoveRing.visible) {
+        const s = 1 + 0.06 * Math.sin(t * 6);
+        lastMoveRing.scale.set(s, s, 1);
       }
 
       for (let i = droppingAnims.length - 1; i >= 0; i--) {
@@ -1922,20 +2235,32 @@
         dist.push(`${a}:${vc}`);
         if (vc > bestVisits) { bestVisits = vc; bestA = a; }
       }
-      addLog(`AI (ELO ${currentModelElo}) 模擬分布 [${dist.join(" | ")}] -> 第 ${bestA} 欄`);
+      lastSimDist = dist.join(" | ");
+      addLog(`AI (ELO ${currentModelElo}) 模擬分布 [${lastSimDist}] -> 第 ${bestA} 欄`);
       return bestA;
     }
 
-    function applyMove(col) {
+    function applyMove(col, isHuman = false, simDist = "") {
       let row = -1;
       for (let r = ROWS - 1; r >= 0; r--) {
         if (board[r][col] === 0) { board[r][col] = player; row = r; break; }
       }
       if (row === -1) return false;
 
-      spawnPiece3D(row, col, player);
-
       const win = checkWin(row, col);
+      moveHistory.push({
+        row,
+        col,
+        player,
+        isHuman,
+        simDist,
+        winLine: win ? win.map(([wr, wc]) => [wr, wc]) : null,
+      });
+
+      spawnPiece3D(row, col, player);
+      lastMoveRing.position.set(colToX(col), rowToY(row), 0.22);
+      lastMoveRing.visible = true;
+
       if (win) {
         winCells = win;
         gameOver = true;
@@ -1949,6 +2274,7 @@
         addLog(`>>> ${winnerName}`);
         startBtn.textContent = "再戰一局";
         updateColButtons();
+        updateReplayUI();
         return true;
       }
       if (getLegalActions().length === 0) {
@@ -1960,34 +2286,38 @@
         addLog(">>> 平手");
         startBtn.textContent = "再戰一局";
         updateColButtons();
+        updateReplayUI();
         return true;
       }
       player *= -1;
       armedTouchCol = -1;
       updateColButtons();
+      updateReplayUI();
       return true;
     }
 
     async function onHumanMove(col) {
-      if (!gameStarted || !modelReady || modelLoading || gameOver || aiThinking || player !== humanPlayer) return;
+      if (replayMode || !gameStarted || !modelReady || modelLoading || gameOver || aiThinking || player !== humanPlayer) return;
       if (!getLegalActions().includes(col)) return;
       playClickTick();
       ghostDisc.visible = false;
       armedTouchCol = -1;
-      applyMove(col);
+      applyMove(col, true, "");
       if (!gameOver) await triggerAIMove();
     }
 
     async function triggerAIMove() {
-      if (!gameStarted || gameOver || !modelReady) return;
+      if (replayMode || !gameStarted || gameOver || !modelReady) return;
       aiThinking = true;
       armedTouchCol = -1;
       updateColButtons();
+      updateReplayUI();
       setStatus(`AI (ELO ${currentModelElo}) 思考中...`, player === 1 ? "p1" : "p2");
       await new Promise(r => setTimeout(r, 80));
       try {
+        lastSimDist = "";
         const col = await runMCTS(parseInt(simRange.value, 10));
-        applyMove(col);
+        applyMove(col, false, lastSimDist);
         if (!gameOver) {
           setStatus(`輪到你 (${humanPlayer === 1 ? "紅棋 X" : "黃棋 O"})`, humanPlayer === 1 ? "p1" : "p2");
         }
@@ -1997,12 +2327,17 @@
       } finally {
         aiThinking = false;
         updateColButtons();
+        updateReplayUI();
       }
     }
 
     function startGame() {
       if (!modelReady || modelLoading) return;
       playClickTick();
+      stopReplayAuto();
+      replayMode = false;
+      replayIndex = 0;
+      moveHistory = [];
       clearPiecesAndParticles();
       board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
       player = 1;
@@ -2018,6 +2353,7 @@
       const modeLabel = selectedSide === 0 ? `隨機 → 你執${sideLabel}` : `你執${sideLabel}`;
       addLog(`--- 開始新對局 (AI: ELO ${currentModelElo}｜${modeLabel}) ---`);
       updateColButtons();
+      updateReplayUI();
 
       if (player === humanPlayer) {
         setStatus(
